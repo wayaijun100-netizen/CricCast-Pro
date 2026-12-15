@@ -11,6 +11,10 @@ exports.start = async function (dir, port = 5050) {
   fs.mkdirSync(media, { recursive: true })
   let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
     rev = 0
+  // Preserve the older file before the first 1.1 save, outside the rolling backups.
+  const legacy = file + '.before-1.1'
+  if (state && !state.schemaVersion && !fs.existsSync(legacy))
+    fs.copyFileSync(file, legacy, fs.constants.COPYFILE_EXCL)
   const peers = new Set(),
     token = crypto.randomUUID()
   const send = (r, o) => r.end(JSON.stringify(o))
@@ -110,7 +114,13 @@ exports.start = async function (dir, port = 5050) {
           r.writeHead(409)
           return r.end('Reload studio before editing')
         }
-        if (!a.state?.matches?.length || !a.state.output) throw Error('Invalid state')
+        if (
+          !Array.isArray(a.state?.matches) ||
+          !Array.isArray(a.state.teams) ||
+          (a.state.active !== -1 && !a.state.matches[a.state.active]) ||
+          !a.state.output
+        )
+          throw Error('Invalid state')
         for (let [id, data] of Object.entries(a.files || {})) {
           if (asset(Buffer.from(data, 'base64')) !== '/media/' + id) throw Error('Invalid file')
         }

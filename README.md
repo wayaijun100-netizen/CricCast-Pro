@@ -1,4 +1,4 @@
-# CricCast Pro 1.0
+# CricCast Pro 1.1
 
 Score a cricket match on one PC and send animated, transparent overlays to a second PC running vMix Pro.
 
@@ -6,7 +6,19 @@ Score a cricket match on one PC and send animated, transparent overlays to a sec
 
 ![CricCast Pro studio](docs/CricCast-Studio.png)
 
+## What changed in 1.1
+
+- **Teams and Matches** now have Archive, Restore and Delete. Use Archive finished to hide completed matches in the selected tournament, excluding the active match. A team linked to a saved fixture stays available to its scorecard, even when archived. Deleting a match removes its contributions from the tables. Removing the active match clears the browser feeds.
+- **Matches → Schedule group** creates a single round robin for selected teams. Reuse one tournament name across groups. Open each fixture and confirm the toss before scoring. Check the group tables under Stats.
+- **Stats → Schedule knockouts** previews the next round for 2, 4 or 8 qualifiers. A single group uses high versus low seeds. Paired groups cross their qualifiers. Review official tie-breaks manually and recheck the bracket after deleting or correcting results.
+- **Graphics → Tournament player** shows the selected player's games, runs, high score, strike rate and wickets. Stats and CSV exports include all stages, individual group tables and fielding credits. Record the fielder when scoring a catch, run out or stumping. The playing squad is shared, so keep each player in the same roster slot for the tournament.
+
+![Match centre](docs/Match-centre.png)
+
 ## Windows setup
+
+[Download the latest release](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/latest). Export a backup in Settings before updating and close the old app. Use the same Windows account. Existing fixtures default to League. Version 1.1 saves a one-time copy of the older studio file as studio.json.before-1.1 before writing changes. Keep a separate export for rollback. Version 1.0 cannot interpret an empty 1.1 workspace or its new round metadata.
+
 
 Install the x64 application on the scoring PC. In **Outputs**, copy the Live URL for your Ethernet adapter. On the streaming PC, use **Add Input → Web Browser** in vMix with that URL and a 1920 × 1080 canvas. Turn on the overlay channel and rehearse a demo match before going live.
 
@@ -43,4 +55,4 @@ Manual limited-overs scoring. Treat custom local rules, exceptional dismissals, 
 
 ## Checks performed
 
-12 automated scoring tests, all 64 graphic cues rendered on the example fixture, headless Chromium LAN-address read-only client, media imports, shortcut conflict and profile round trip, scoring through a chase, backups and reconnect. The packaged app was smoke-tested on Linux Electron. Installer contents were extracted and checked against the build. Windows installation, hardware acceleration, live vMix rendering, performance and audio playback need local validation.
+19 automated scoring and tournament tests, all 68 graphic cues rendered on the example fixture, headless Chromium LAN-address read-only client, media imports, shortcut conflict and profile round trip, scoring through a chase, backups and reconnect. The packaged app was smoke-tested on Linux Electron. Installer contents were extracted and checked against the build. Windows installation, hardware acceleration, live vMix rendering, performance and audio playback need local validation.

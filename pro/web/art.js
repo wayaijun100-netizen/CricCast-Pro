@@ -39,6 +39,7 @@ const balls = (a, n) =>
 const family = {
   Players: [
     'Player card',
+    'Tournament player',
     'Striker',
     'Non-striker',
     'Bowler',
@@ -79,6 +80,9 @@ const family = {
     'Worm',
     'Points table',
     'Upcoming matches',
+    'Team form',
+    'Fielding',
+    'Match results',
     'Top batters',
     'Top bowlers',
   ],
@@ -142,7 +146,7 @@ function playerCard(o) {
     t = s.bowl
     bowl = true
   }
-  if (c === 'Player card' || c === 'Player of the match') {
+  if (c === 'Tournament player' || c === 'Player card' || c === 'Player of the match') {
     bowl = o.selected[0] !== o.bat
     t = bowl ? s.bowl : s.bat
     p = (bowl ? s.bowlers : s.batters)[o.selected[1]] || p
@@ -161,7 +165,17 @@ function playerCard(o) {
         ['Sixes', p.s],
         ['SR', rate(p.r, p.b, 100)],
       ]
-  return `<div class="pcard"><div class="texture"></div>${portrait(p)}<section> <label>${esc(t.name)} &nbsp; / &nbsp; ${esc(c === 'Player of the match' ? c : p.role)} &nbsp; #${esc(p.no)}</label><strong>${esc(p.name)}</strong><div class="figures">${stats.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div></section>${crest(t)}</div>`
+  if (c === 'Tournament player') {
+    const x = o.tournamentPlayer
+    stats = [
+      ['Games', x?.apps || 0],
+      ['Runs', x?.r || 0],
+      ['Best', x?.high || 0],
+      ['SR', x ? rate(x.r, x.b, 100) : '—'],
+      ['Wkts', x?.w || 0],
+    ]
+  }
+  return `<div class="pcard" ><div class="texture"></div>${portrait(p)}<section> <label>${esc(t.name)} &nbsp; / &nbsp; ${esc(c === 'Tournament player' ? 'Tournament' : c === 'Player of the match' ? c : p.role)} &nbsp; #${esc(p.no)}</label><strong>${esc(p.name)}</strong><div class="figures">${stats.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div></section>${crest(t)}</div>`
 }
 function board(o) {
   let { s, m, card: c, innings: ins } = o,
@@ -269,6 +283,10 @@ function board(o) {
       content = rows(ins.map((a) => [a.bat.name, a.score, a.ov + ' OV', 'CRR ' + a.crr])) + esc(outcome(s))
       break
     case 'Points table':
+      if (o.tableTitle) title = 'Group ' + o.tableTitle + ' standings'
+    case 'Team form':
+    case 'Match results':
+    case 'Fielding':
     case 'Upcoming matches':
     case 'Top batters':
     case 'Top bowlers':
@@ -354,6 +372,10 @@ function fit(root) {
 }
 function paint(root, o, route = 'live', now = Date.now()) {
   if (!root || !o) return
+  if (o.idle) {
+    root.replaceChildren()
+    return
+  }
   if (!root.hasChildNodes()) {
     root.innerHTML =
       '<div class="watermark"></div><div class="ad"></div><div class="score"></div><div class="graphic"></div><div class="fx"></div>'
@@ -413,7 +435,14 @@ function paint(root, o, route = 'live', now = Date.now()) {
   if (present && (all || route === cardRoute)) {
     put(
       '.graphic',
-      ['Striker', 'Bowler', 'Non-striker', 'Player of the match', 'Player card'].includes(c)
+      [
+        'Striker',
+        'Bowler',
+        'Tournament player',
+        'Non-striker',
+        'Player of the match',
+        'Player card',
+      ].includes(c)
         ? playerCard(o)
         : board(o),
     )

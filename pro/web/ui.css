@@ -1145,3 +1145,96 @@ dialog .pad {
     flex-wrap: wrap;
   }
 }
+.danger {
+  color: #ff99af;
+  background: #441b2c;
+  border-color: #6b3246;
+}
+.danger:hover {
+  background: #76223e;
+  border-color: #fe758f;
+}
+.subtle {
+  color: #b8b9cd;
+  background: transparent;
+}
+.tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tools button,
+.bar .danger,
+.bar .subtle {
+  font-size: 12px;
+  padding: 9px 10px;
+  letter-spacing: normal;
+}
+.tools .row:last-child {
+  margin-left: auto;
+}
+.blank {
+  text-align: center;
+  padding: 74px 24px;
+}
+.blank > svg {
+  color: var(--purple);
+  margin-bottom: 16px;
+}
+.blank .row {
+  justify-content: center;
+  margin-top: 20px;
+}
+.warning {
+  color: #ffa1b3;
+  background: #471e3188;
+  padding: 12px;
+  border-radius: 8px;
+}
+.checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+}
+.checks label {
+  cursor: pointer;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.checks label:has(:checked) {
+  background: #312250;
+  border-color: #9664ec;
+}
+.checks input {
+  width: 16px;
+  height: 16px;
+  accent-color: #a16eff;
+  flex: none;
+}
+.checks .crest {
+  width: 27px;
+  height: 27px;
+}
+#fixtureFilter {
+  max-width: 285px;
+}
+.fixtures .match + p {
+  line-height: 1.85;
+}
+.fixtures .match {
+  flex-wrap: wrap;
+}
+.fixtures .bar {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.fixtures {
+  margin-top: 14px;
+}

@@ -104,3 +104,129 @@ test('Cannot replay a ball beyond a completed chase or over', () => {
   assert.throws(() => sim([6, 1], {}, 4))
   assert.throws(() => sim([1, 2], { bpo: 1, overs: 1 }))
 })
+
+const { fixtures, report, nextRound, alter } = require('./web/competition')
+function cup(n = 4) {
+  let d = example()
+  d.matches = []
+  d.active = -1
+  d.teams = Array.from({ length: n }, (_, j) => ({
+    ...structuredClone(d.teams[j % 2]),
+    name: 'Team ' + j,
+    code: 'C' + j,
+  }))
+  return d
+}
+const schedule = (d, pool, teams) =>
+  d.matches.push(...fixtures(d, { title: 'Cup', venue: 'Oval', pool, teams, overs: 1 }))
+function play(m, runs = 4, reply = 2) {
+  const first = newInnings(0),
+    second = newInnings(1, runs + 1)
+  first.balls = [{ r: runs }]
+  second.balls = [{ r: reply }]
+  second.closed = true
+  m.innings = [first, second]
+  m.pending = false
+}
+test('Round robin covers every pair once, even with a bye', () => {
+  for (const n of [2, 3, 4, 5, 8, 11]) {
+    let d = cup(n)
+    schedule(
+      d,
+      'A',
+      d.teams.map((t, j) => j),
+    )
+    assert.equal(d.matches.length, (n * (n - 1)) / 2)
+    assert.equal(new Set(d.matches.map((m) => m.teams.slice().sort().join('-'))).size, d.matches.length)
+    assert.throws(() => schedule(d, 'A', [0, 1]))
+    assert.throws(() => schedule(d, 'B', [0, 1]))
+  }
+})
+test('Separate group standings with aggregate final stats and archive retention', () => {
+  let d = cup()
+  schedule(d, 'A', [0, 1])
+  schedule(d, 'B', [2, 3])
+  assert.throws(() => nextRound(report(d, 'Cup'), 1))
+  play(d.matches[0])
+  play(d.matches[1])
+  const before = report(d, 'Cup')
+  assert.equal(before.standings.length, 2)
+  assert.deepEqual(nextRound(before, 1), { round: 'Final', pairs: [[0, 2]] })
+  const final = { ...d.matches[0], teams: [0, 2], round: 'Final', pool: '', stage: 'Final' }
+  play(final, 6, 4)
+  d.matches.push(final)
+  alter(d, 'matches', 0, 'archive')
+  const after = report(d, 'Cup')
+  assert.deepEqual(before.standings, after.standings)
+  assert.equal(after.players.get('0:0').r, 10)
+  assert.equal(after.players.get('0:0').apps, 2)
+  assert.equal(after.tables['Team form'][1][1], 2)
+  assert.equal(after.tables['Match results'].length, 4)
+  alter(d, 'matches', 0, 'delete')
+  assert.equal(report(d, 'Cup').players.get('0:0').r, 6)
+})
+test('Progression seeds quarterfinals, semifinals and final', () => {
+  const d = cup(8)
+  for (let j = 0; j < 4; j++) schedule(d, 'ABCD'[j], [j * 2, j * 2 + 1])
+  d.matches.forEach((m) => play(m))
+  for (let round of ['Quarterfinal', 'Semifinal', 'Final']) {
+    let step = nextRound(report(d, 'Cup'), 2)
+    assert.equal(step.round, round)
+    for (let teams of step.pairs) {
+      let m = { ...d.matches[0], teams, round, pool: '' }
+      play(m)
+      d.matches.push(m)
+    }
+  }
+  assert.throws(() => nextRound(report(d, 'Cup'), 2))
+})
+test('Ties need a confirmed seeding', () => {
+  let d = cup()
+  schedule(d, 'A', [0, 1])
+  schedule(d, 'B', [2, 3])
+  play(d.matches[0], 1, 1)
+  play(d.matches[1])
+  assert.throws(() => nextRound(report(d, 'Cup'), 1))
+})
+test('Linked teams are protected. Removing an earlier unused team preserves both sides', () => {
+  let d = cup()
+  schedule(d, 'B', [1, 3])
+  play(d.matches[0])
+  alter(d, 'teams', 1, 'archive')
+  alter(d, 'matches', 0, 'archive')
+  assert.throws(() => alter(d, 'teams', 1, 'delete'))
+  let before = report(d, 'Cup').tables
+  alter(d, 'teams', 0, 'delete')
+  assert.deepEqual(d.matches[0].teams, [0, 2])
+  assert.deepEqual(report(d, 'Cup').tables, before)
+  alter(d, 'teams', 0, 'restore')
+  assert.equal(d.teams[0].archived, false)
+})
+test('Deleting an earlier match keeps the same active match. Empty workspaces stay idle', () => {
+  let d = cup()
+  schedule(d, 'A', [0, 1])
+  schedule(d, 'B', [2, 3])
+  d.active = 1
+  let active = d.matches[1]
+  alter(d, 'matches', 0, 'delete')
+  assert.equal(d.matches[d.active], active)
+  alter(d, 'matches', 0, 'archive')
+  assert.equal(d.active, -1)
+  assert.ok(d.output.idle)
+  assert.equal(d.bar, false)
+  alter(d, 'matches', 0, 'restore')
+  assert.equal(d.active, -1)
+  d.active = 0
+  alter(d, 'matches', 0, 'delete')
+  assert.equal(d.matches.length, 0)
+  assert.equal(d.active, -1)
+})
+test('Old matches default to League and fielding is counted when available', () => {
+  let d = example(),
+    m = d.matches[0]
+  const r = report(d, m.title)
+  assert.equal(r.standings[0].pool, '')
+  assert.equal(r.tables.Fielding.length, 1)
+  m.innings[0].balls.find((b) => b.out === 'Caught').fielder = 0
+  assert.equal(report(d, m.title).players.get('1:0').catch, 1)
+})
