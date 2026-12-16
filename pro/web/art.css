@@ -110,6 +110,10 @@ body.output {
   height: 86px;
   object-fit: contain;
 }
+/* Filter the composited silhouette outside the scoreboard's sweep and content clips. */
+.canvas .score {
+  filter: drop-shadow(0 calc(13px * var(--bar-scale)) calc(14px * var(--bar-scale)) #0007);
+}
 .bugbar {
   position: absolute;
   left: 50%;
@@ -117,7 +121,6 @@ body.output {
   display: flex;
   height: 150px;
   padding-bottom: 40px;
-  filter: drop-shadow(0 13px 14px #0007);
   animation: reveal calc(0.52s * var(--speed)) cubic-bezier(0.15, 0.95, 0.4, 1);
 }
 .bugbar > div:not(.scoreline) {

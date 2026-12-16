@@ -853,8 +853,9 @@ function refreshStudio() {
   icons()
   view()
 }
-function update() {
+function update(scoreOnly = false) {
   save()
+  if (scoreOnly && page === 'Graphics') return view()
   refreshStudio()
 }
 function enqueue(name) {
@@ -919,7 +920,7 @@ function deliver(d) {
         enqueue(c)
   }
   dialog.close()
-  update()
+  update(true)
   if (!S.done && S.newOver && d.r !== undefined) lineDialog(true)
 }
 function moreDelivery(k = '') {
@@ -1334,8 +1335,10 @@ function act(id) {
       let [src, dest] = a === 'undo' ? [I.balls, I.redo] : [I.redo, I.balls]
       if (!src.length) return toast('Nothing to ' + a)
       dest.push(src.pop())
+      const hadPreview = !!preview
       clearAll()
-      break
+      dialog.close()
+      return update(!hadPreview)
     }
     case 'history':
       return historyDialog()

@@ -135,6 +135,35 @@ function scorebar(o) {
  <div class="bowling"><div><span>${esc(s.q.name)}</span><b>${s.q.w}-${s.q.r} <small>${overs(s.q.b, m.bpo)}</small></b></div><div class="dots">${balls(s.over, m.bpo)}</div></div>
  <div class="scoreline">${line}</div></div>`
 }
+// Preserve the live score, strike marker, separators and existing delivery animations.
+function patchScore(node, next, speed) {
+  if (node.isEqualNode(next)) return
+  if (node.classList.contains('plate')) {
+    node.replaceChildren(...next.childNodes)
+    return
+  }
+  if (node.classList.contains('dot')) node.className = next.className
+  const children = Array.from(next.childNodes)
+  children.forEach((value, i) => {
+    const current = node.childNodes[i]
+    if (!current) node.append(value)
+    else if (current.nodeName !== value.nodeName) current.replaceWith(value)
+    else if (value.nodeType === Node.ELEMENT_NODE) patchScore(current, value, speed)
+    else if (current.data !== value.data) {
+      current.data = value.data
+      // Keep the update pulse on the changed figure, never on a panel background.
+      if (node.matches('strong, span, b:not(.dot), small'))
+        node.animate(
+          [
+            { opacity: 0.4, translate: '0 16px', filter: 'brightness(2.3)' },
+            { opacity: 1, translate: 'none' },
+          ],
+          { duration: 350 / speed, easing: 'cubic-bezier(.2,.9,.28,1)' },
+        )
+    }
+  })
+  while (node.childNodes.length > children.length) node.lastChild.remove()
+}
 function playerCard(o) {
   let { s, card: c, m } = o,
     p = s.p,
@@ -447,13 +476,16 @@ function paint(root, o, route = 'live', now = Date.now()) {
       const ghost = document.createElement('div')
       ghost.className = 'outgoing'
       const layer = el.cloneNode(false)
-      layer.append(...el.childNodes)
-      ghost.append(layer)
-      root.append(ghost)
+      // Keep the exit wipe inside the score's shadow, just like the entrance wipe.
+      const [outer, inner] = sel === '.score' ? [layer, ghost] : [ghost, layer]
+      if (sel === '.score') layer.classList.add('exiting')
+      inner.append(...el.childNodes)
+      outer.append(inner)
+      root.append(outer)
       ghost.onanimationend = (e) => {
-        if (e.target === ghost) ghost.remove()
+        if (e.target === ghost) outer.remove()
       }
-      setTimeout(() => ghost.remove(), 850)
+      setTimeout(() => outer.remove(), 850)
     }
     el._k = key
     el.innerHTML = html
@@ -484,24 +516,17 @@ function paint(root, o, route = 'live', now = Date.now()) {
   if (showBar) {
     let el = root.querySelector('.score'),
       html = scorebar(o)
+    if (el._scale !== v.size) {
+      el.style.setProperty('--bar-scale', v.size / 100)
+      el._scale = v.size
+    }
     if (el._k !== html && el.firstChild && el._mode === o.mode) {
       const temp = document.createElement('div')
       temp.innerHTML = html
       let old = el.firstChild,
         next = temp.firstChild
-      old.style.cssText = next.style.cssText
-      Array.from(old.children).forEach((kid, j) => {
-        if (kid.innerHTML !== next.children[j].innerHTML) {
-          kid.innerHTML = next.children[j].innerHTML
-          kid.animate(
-            [
-              { opacity: 0.4, translate: '0 16px', filter: 'brightness(2.3)' },
-              { opacity: 1, translate: 'none' },
-            ],
-            { duration: 350 / v.speed, easing: 'cubic-bezier(.2,.9,.28,1)' },
-          )
-        }
-      })
+      if (old.style.cssText !== next.style.cssText) old.style.cssText = next.style.cssText
+      patchScore(old, next, v.speed)
       el._k = html
     } else put('.score', html)
     el._mode = o.mode

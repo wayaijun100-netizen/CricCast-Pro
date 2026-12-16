@@ -19,8 +19,8 @@
   border-top: 5px solid #ffdc8f;
   box-shadow: 0 14px 80px #160d02ad;
 }
-.canvas[data-theme='Hyper Arena'] :is(.board, .pcard, .bugbar) {
-  filter: drop-shadow(0 0 13px #13bffc50);
+.canvas[data-theme='Hyper Arena'] :is(.board, .pcard, .score) {
+  filter: drop-shadow(0 0 calc(13px * var(--bar-scale, 1)) #13bffc50);
 }
 .canvas :is(.board, .pcard, .plate, .coronation) .texture {
   animation: trackLight calc(13s * var(--speed)) ease-in-out infinite alternate;
@@ -59,9 +59,21 @@
   bottom: 39px;
   height: 3px;
 }
+/* Wipe the silhouette before blurring it, then fade the whole result. */
+.canvas .score {
+  --sweep-time: calc(0.73s * var(--speed)) var(--spring);
+  --sweep-start: 1;
+}
+.canvas .score:not(:empty) {
+  animation: scoreFade var(--sweep-time) backwards;
+}
+.canvas .score.exiting {
+  --exit-end: 1;
+  animation: scoreFade calc(0.3s * var(--speed)) ease-out reverse both;
+}
 .canvas .bugbar {
   overflow: hidden;
-  animation: barSweep calc(0.73s * var(--speed)) var(--spring) both;
+  animation: barSweep var(--sweep-time) both;
 }
 .canvas .bugbar .scoreline,
 .canvas .ad {
@@ -556,10 +568,15 @@
     transform: translateX(280%);
   }
 }
+@keyframes scoreFade {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes barSweep {
   from {
     clip-path: polygon(0 0, 0 0, -15% 100%, -15% 100%);
-    opacity: 0;
+    opacity: var(--sweep-start, 0);
   }
   to {
     clip-path: polygon(0 0, 120% 0, 100% 100%, 0 100%);
@@ -681,7 +698,7 @@
     clip-path: inset(0);
   }
   to {
-    opacity: 0;
+    opacity: var(--exit-end, 0);
     clip-path: inset(0 0 0 100%);
     translate: 50px 0;
   }
@@ -702,7 +719,7 @@
 .canvas[data-motion='Lite'] :is(.texture, .plate .crest, .watermark > *, .pcard .crest) {
   animation: none;
 }
-.canvas[data-motion='Lite'] :is(.bugbar, .board, .pcard, .burst, .comet > div) {
+.canvas[data-motion='Lite'] :is(.score, .board, .pcard, .burst, .comet > div) {
   filter: none;
 }
 .canvas[data-motion='Lite'] :is(.pcard, .board, .plate, .coronation, .scoreline):after {
