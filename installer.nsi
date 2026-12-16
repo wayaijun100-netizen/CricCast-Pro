@@ -26,7 +26,7 @@ Section "Studio"
  CreateShortcut "$SMPROGRAMS\CricCast Pro.lnk" "$INSTDIR\CricCast Pro.exe"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayName" "CricCast Pro"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayVersion" "2.0.1"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayVersion" "2.0.2"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayIcon" "$INSTDIR\CricCast Pro.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
