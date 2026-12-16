@@ -126,41 +126,32 @@ function scorebar(o) {
       : s.target
         ? `Need ${s.need} off ${s.left}   •   RRR ${s.rrr}`
         : `CRR  ${s.crr}   <i></i>   ${s.l < m.pp * m.bpo ? 'POWERPLAY' : 'VS  ' + esc(s.bowl.code)}`
-  let person = (p, strike) =>
-    `<div>${strike ? '<em>▶</em>' : ''} <span>${esc(p.name)}</span><b>${p.r} <small>${p.b}</small></b></div>`
-  return `<div class="bugbar ${o.mode === 'Compact' ? 'compact' : ''}" style="bottom:${+v.bottom}%;transform:translateX(-50%) scale(${v.size / 100})">
+  const lower = o.batterRows?.[1] === s.x
+  const marker = `<em class="${lower ? 'lower' : ''}">▶</em>`
+  const person = (p, lead = '') =>
+    `<div>${lead} <span>${esc(p.name)}</span><b>${p.r} <small>${p.b}</small></b></div>`
+  return `<div class="bugbar ${o.mode === 'Compact' ? 'compact' : v.strip === 'Aligned' ? 'aligned' : ''}" style="bottom:${+v.bottom}%;transform:translateX(-50%) scale(${v.size / 100})">
  <div class="plate"><div class="texture"></div>${crest(s.bat)}<strong>${esc(s.bat.code)}</strong></div>
  <div class="runs"><strong>${s.score}</strong><span>${s.ov} <small>OV</small></span></div>
- <div class="batting">${person(s.p, true)}${person(s.u, false)}</div>
+ <div class="batting">${person(lower ? s.u : s.p, marker)}${person(lower ? s.p : s.u)}</div>
  <div class="bowling"><div><span>${esc(s.q.name)}</span><b>${s.q.w}-${s.q.r} <small>${overs(s.q.b, m.bpo)}</small></b></div><div class="dots">${balls(s.over, m.bpo)}</div></div>
  <div class="scoreline">${line}</div></div>`
 }
 // Preserve the live score, strike marker, separators and existing delivery animations.
-function patchScore(node, next, speed) {
+function patchScore(node, next) {
   if (node.isEqualNode(next)) return
   if (node.classList.contains('plate')) {
     node.replaceChildren(...next.childNodes)
     return
   }
-  if (node.classList.contains('dot')) node.className = next.className
+  if (node.matches('.dot, em')) node.className = next.className
   const children = Array.from(next.childNodes)
   children.forEach((value, i) => {
     const current = node.childNodes[i]
     if (!current) node.append(value)
     else if (current.nodeName !== value.nodeName) current.replaceWith(value)
-    else if (value.nodeType === Node.ELEMENT_NODE) patchScore(current, value, speed)
-    else if (current.data !== value.data) {
-      current.data = value.data
-      // Keep the update pulse on the changed figure, never on a panel background.
-      if (node.matches('strong, span, b:not(.dot), small'))
-        node.animate(
-          [
-            { opacity: 0.4, translate: '0 16px', filter: 'brightness(2.3)' },
-            { opacity: 1, translate: 'none' },
-          ],
-          { duration: 350 / speed, easing: 'cubic-bezier(.2,.9,.28,1)' },
-        )
-    }
+    else if (value.nodeType === Node.ELEMENT_NODE) patchScore(current, value)
+    else if (current.data !== value.data) current.data = value.data
   })
   while (node.childNodes.length > children.length) node.lastChild.remove()
 }
@@ -525,8 +516,9 @@ function paint(root, o, route = 'live', now = Date.now()) {
       temp.innerHTML = html
       let old = el.firstChild,
         next = temp.firstChild
+      if (old.className !== next.className) old.className = next.className
       if (old.style.cssText !== next.style.cssText) old.style.cssText = next.style.cssText
-      patchScore(old, next, v.speed)
+      patchScore(old, next)
       el._k = html
     } else put('.score', html)
     el._mode = o.mode

@@ -118,10 +118,26 @@ body.output {
   position: absolute;
   left: 50%;
   transform-origin: center bottom;
+  font-variant-numeric: tabular-nums;
   display: flex;
   height: 150px;
   padding-bottom: 40px;
   animation: reveal calc(0.52s * var(--speed)) cubic-bezier(0.15, 0.95, 0.4, 1);
+}
+/* Back the interior joins at fractional browser scales. Stay inside the angled ends. */
+.bugbar::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px 0 37px;
+  background: #101224;
+  clip-path: polygon(2% 0, 98% 0, 98% 94%, 89.5% 94%, 89.5% 100%, 10.5% 100%, 10.5% 94%, 2% 94%);
+}
+.bugbar.aligned::after {
+  clip-path: polygon(30px 0, calc(100% - 33px) 0, calc(100% - 33px) 100%, 4px 100%);
+}
+.bugbar.compact::after {
+  clip-path: polygon(30px 0, 100% 0, 100% 100%, 4px 100%);
 }
 .bugbar > div:not(.scoreline) {
   display: flex;
@@ -154,15 +170,20 @@ body.output {
 .bugbar .runs {
   margin-left: -28px;
   width: 360px;
-  gap: 22px;
+  gap: 16px;
   background: linear-gradient(125deg, var(--ac), #321479) !important;
   padding-left: 46px !important;
 }
 .runs strong {
+  flex: 0 0 185px;
+  text-align: center;
   font-size: 72px;
   white-space: nowrap;
 }
 .runs span {
+  flex-shrink: 0;
+  min-width: 3.5ch;
+  text-align: center;
   font-weight: 800;
   font-size: 40px;
 }
@@ -194,7 +215,12 @@ body.output {
   width: 100%;
   gap: 9px;
 }
+.bugbar em.lower {
+  /* One batter line (31px × 1.2) plus the 5px row gap. */
+  transform: translateY(42.2px);
+}
 .bugbar em {
+  transition: transform 160ms ease-out;
   font-size: 22px;
   color: var(--sc);
   position: absolute;
@@ -279,6 +305,13 @@ body.output {
 .compact .batting,
 .compact .bowling {
   display: none !important;
+}
+/* Meet the 6% bevel on the 473px bowling panel without shifting the text. */
+.aligned .scoreline {
+  left: 0;
+  right: 28.38px;
+  padding-left: 28.38px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10.32px) 100%, 10.32px 100%);
 }
 .compact .scoreline {
   font-size: 21px;

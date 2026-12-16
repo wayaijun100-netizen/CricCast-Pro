@@ -380,7 +380,18 @@ function compute() {
     card = D.card = ''
     D.until = 0
   }
+  // Keep each batter in their display slot across strike changes, including on reconnect.
+  const last = D.output
+  const rows =
+    last?.bat === I.bat &&
+    last.m?.startedAt === M.startedAt &&
+    last.m?.title === M.title &&
+    last.m?.stage === M.stage &&
+    last.m?.teams?.every((id, i) => id === M.teams[i])
+      ? last.batterRows
+      : null
   O = {
+    batterRows: rows && (rows[0] === S.y || rows[1] === S.x) ? [S.y, S.x] : [S.x, S.y],
     style,
     bar,
     mode,
@@ -690,7 +701,7 @@ function appearance() {
       )
       .join(
         '',
-      )}</div><div class="grid2">${monitor()}${panel('Customize output', form('look', row(field('accent', 'Accent', v.accent, 'color'), field('secondary', 'Highlight', v.secondary, 'color'), field('mode', 'Scorebar', D.mode, ['Standard', 'Compact']), field('motion', 'Effects', v.motion || 'Ultra', ['Ultra', 'Balanced', 'Lite'])) + row(num('size', 'Scale %', v.size, 50, 112), num('bottom', 'Bottom margin %', v.bottom, 0, 80), num('speed', 'Motion speed', v.speed, 0.5, 2, 0.1)) + row(file('logo', 'Corner logo'), file('texture', 'Panel texture'), btn('resetImg:texture', 'Default texture'))))}</div>`
+      )}</div><div class="grid2">${monitor()}${panel('Customize output', form('look', row(field('accent', 'Accent', v.accent, 'color'), field('secondary', 'Highlight', v.secondary, 'color'), field('mode', 'Scorebar', D.mode, ['Standard', 'Compact']), field('motion', 'Effects', v.motion || 'Ultra', ['Ultra', 'Balanced', 'Lite'])) + row(field('strip', 'Bottom strip', v.strip || 'Inset', ['Inset', 'Aligned']), num('size', 'Scale %', v.size, 50, 112), num('bottom', 'Bottom margin %', v.bottom, 0, 80), num('speed', 'Motion speed', v.speed, 0.5, 2, 0.1)) + row(file('logo', 'Corner logo'), file('texture', 'Panel texture'), btn('resetImg:texture', 'Default texture'))))}</div>`
   )
 }
 function sponsors() {
@@ -1725,6 +1736,7 @@ function submit(f) {
         bottom: +x.bottom,
         speed: +x.speed,
         motion: x.motion,
+        strip: x.strip,
       })
       D.mode = x.mode
       break

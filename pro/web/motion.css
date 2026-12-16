@@ -88,8 +88,10 @@
 .canvas .bugbar em {
   animation: strike 1.6s ease-in-out infinite;
 }
-.canvas .dot:not(.empty) {
-  animation: pop calc(0.45s * var(--speed)) var(--spring) both;
+.canvas .bugbar .dot {
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
 }
 .canvas :is(.plate, .versus) .crest,
 .canvas .heroLogo,
