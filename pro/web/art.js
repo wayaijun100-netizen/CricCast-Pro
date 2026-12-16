@@ -361,9 +361,47 @@ function board(o) {
   return `<div class="board ${slim ? 'slim' : ''}"><div class="texture"></div><label>${esc(sub)}</label><strong>${esc(title)}</strong><section>${content}</section></div>`
 }
 const tones = { Four: 295, Six: 0, Wicket: 62, 'Free hit': 140, Wide: 260, 'No ball': 90 }
+function streamers(amount = 48) {
+  return `<div class="streamers">${Array.from({ length: amount }, (_, i) => `<i style="--x:${(i * 37) % 103}%;--t:${((i * 61) % 20) / 10 + 2.4}s;--d:-${i * 0.17}s"></i>`).join('')}</div>`
+}
+function arena(x) {
+  const label = `<label>${esc(x.subtitle)}</label>`
+  if (x.kind === 'profile') {
+    return `<div class="pcard"><div class="texture"></div>${portrait(x.person)}<section><label>${esc(x.team.code)} &nbsp; / &nbsp; Tournament</label><strong>${esc(x.person.name)}</strong><div class="figures">${x.rows.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div></section>${crest(x.team)}</div>`
+  }
+  if (x.kind === 'tree') {
+    const stages = x.stages
+      .map(
+        (stage, j) =>
+          `<div class="branch"><h4>${esc(stage.name)}</h4><div>${stage.games.map((match, k) => `<article style="--index:${j * 3 + k}"><small>${esc(match.stage)}</small>${match.teams.map((t, idx) => `<div class="${idx === match.win ? 'advanced' : ''}">${crest(t)}${esc(t.code)}${idx === match.win ? '<b>✓</b>' : ''}</div>`).join('')}</article>`).join('')}</div></div>`,
+      )
+      .join('')
+    return `<div class="board treedraw ${x.connected === false ? 'separate' : ''}"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section>${stages}</section></div>`
+  }
+  if (x.kind === 'trophy') {
+    return `<div class="coronation">${streamers()}<div class="stageGlow"></div><section>${x.team ? crest(x.team) : img(x.logo, 'crest')}<label>${esc(x.title)}</label><strong>${esc(x.hero)}</strong>${x.rows.map(([text]) => `<p>${esc(text)}</p>`).join('')}</section></div>`
+  }
+  const duel = x.teams
+    ? `<div class="versus">${x.teams.map((t) => `<div>${crest(t)}<strong>${esc(t.code)}</strong></div>`).join('<b>VS</b>')}</div>`
+    : ''
+  const table = `<table>${[...(x.head ? [x.head] : []), ...x.rows].map((a) => '<tr>' + a.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('')}</table>`
+  return `<div class="board cupboard ${esc(x.kind)}"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section>${duel}${table}</section></div>`
+}
+function dynamo(c, v) {
+  const wicket = ['Wicket', 'Hat-trick'].includes(c)
+  const count = v.motion === 'Lite' ? 0 : v.motion === 'Balanced' ? 12 : 36
+  const shards = Array.from(
+    { length: count },
+    (_, i) =>
+      `<span style="--a:${(i * 360) / count}deg;--depth:${((i * 59) % 11) / 12 + 0.55};--d:-${((i * 13) % 9) / 10}s"></span>`,
+  ).join('')
+  const timber = wicket ? '<div class="timber"><b></b><b></b><b></b><em></em><em></em></div>' : ''
+  const ball = ['Four', 'Six', 'Wicket', 'Free hit', 'Hat-trick', 'No ball', 'Wide'].includes(c)
+  return `<div class="shock"><div></div><div></div><div></div></div><div class="radiant">${shards}</div>${timber}${ball ? '<div class="comet"><div></div></div>' : streamers()}`
+}
 function burst(c, o) {
   let ad = o.sponsors.find((x) => x.event === c)
-  return `<div class="burst" style="--tone:${tones[c] || 0}deg;--dur:${+o.style.duration}s"><div class="texture"></div><div class="flash"></div>${Array.from({ length: 38 }, (_, j) => `<i style="left:${(j * 73) % 110}%;top:${(j * 61) % 102}%;animation-delay:-${j * 0.17}s"></i>`).join('')}<strong style="font-size:${Math.min(466, 2210 / c.length)}px">${esc(c)}</strong><div class="tag">${ad ? img(ad.logo) + esc(ad.name) : esc(o.s.bat.name) + ' &nbsp; // &nbsp; ' + esc(o.m.title)}</div></div>`
+  return `<div class="burst" data-event="${esc(c)}" style="--tone:${tones[c] || 0}deg;--dur:${+o.style.duration}s"><div class="texture"></div><div class="flash"></div>${dynamo(c, o.style)}${Array.from({ length: o.style.motion === 'Lite' ? 4 : o.style.motion === 'Balanced' ? 12 : 28 }, (_, j) => `<i style="left:${(j * 73) % 110}%;top:${(j * 61) % 102}%;animation-delay:-${j * 0.17}s"></i>`).join('')}<strong style="font-size:${Math.min(466, 2210 / c.length)}px">${esc(c)}</strong><div class="tag">${ad ? img(ad.logo) + esc(ad.name) : esc(o.s.bat.name) + ' &nbsp; // &nbsp; ' + esc(o.m.title)}</div></div>`
 }
 function fit(root) {
   let parent = root.parentElement,
@@ -372,7 +410,7 @@ function fit(root) {
 }
 function paint(root, o, route = 'live', now = Date.now()) {
   if (!root || !o) return
-  if (o.idle) {
+  if (o.idle || (o.standalone && (!o.special || (o.until && now >= o.until)))) {
     root.replaceChildren()
     return
   }
@@ -385,6 +423,8 @@ function paint(root, o, route = 'live', now = Date.now()) {
     c = o.card,
     ev = o.queue.find((e) => now >= e.at && now < e.end),
     all = route === 'live'
+  if (root.dataset.motion !== (v.motion || 'Ultra')) root.dataset.motion = v.motion || 'Ultra'
+  if (root.dataset.theme !== v.theme) root.dataset.theme = v.theme
   const styleCode = `--ac:${color(v.accent)};--sc:${color(v.secondary)};--hue:${v.theme === 'Titan Gold' ? 128 : v.theme === 'Hyper Arena' ? 298 : 0}deg;--metal:url(${safe(v.texture) || '/metal.png'});--speed:${1 / v.speed};`
   if (root._styleCode !== styleCode) {
     root.style.cssText = styleCode
@@ -394,11 +434,47 @@ function paint(root, o, route = 'live', now = Date.now()) {
   let adlist = o.sponsors.filter((a) => a.event === 'Rotation'),
     ad = adlist[Math.floor(now / 1000 / (v.interval || 15)) % adlist.length]
   const put = (sel, html, key = html) => {
-    let el = root.querySelector(sel)
+    let el = root.querySelector(':scope > ' + sel)
     if (el._k === key) return
+    // Keep outgoing layers separate so fresh score updates and selectors stay deterministic.
+    if (
+      !html &&
+      el.firstElementChild &&
+      ['.score', '.graphic', '.ad', '.watermark'].includes(sel) &&
+      (o.bar || o.sponsor || o.bug || o.card) &&
+      v.motion !== 'Lite'
+    ) {
+      const ghost = document.createElement('div')
+      ghost.className = 'outgoing'
+      const layer = el.cloneNode(false)
+      layer.append(...el.childNodes)
+      ghost.append(layer)
+      root.append(ghost)
+      ghost.onanimationend = (e) => {
+        if (e.target === ghost) ghost.remove()
+      }
+      setTimeout(() => ghost.remove(), 850)
+    }
     el._k = key
     el.innerHTML = html
+    if (sel === '.graphic' && html) {
+      // Fit real names in the same title-safe region, including multi-line names.
+      for (const n of el.querySelectorAll('.coronation strong,.pcard strong,.board>strong,.versus strong')) {
+        const cap = n.closest('.coronation') ? 290 : n.closest('.pcard') ? 152 : 172
+        let size = parseFloat(getComputedStyle(n).fontSize)
+        while ((n.scrollHeight > cap || n.scrollWidth > n.clientWidth + 2) && size > 36) {
+          size -= 4
+          n.style.fontSize = size + 'px'
+        }
+      }
+      el.querySelectorAll('tr,.xi>div,.figures>div,svg rect,svg line').forEach((n, j) =>
+        n.style.setProperty('--index', Math.min(j, 14)),
+      )
+      el.querySelectorAll('polyline,line').forEach((n) => n.setAttribute('pathLength', 1))
+    }
   }
+  if (!o.bar && !o.sponsor && !o.bug && !o.card && !ev)
+    root.querySelectorAll('.outgoing').forEach((x) => x.remove())
   let cardRoute = c === 'Lower third' ? 'lowerthird' : group(c) === 'Players' ? 'players' : 'fullscreen'
   let present = c && (!o.until || now < o.until),
     event = ev && (all || route === 'events')
@@ -419,10 +495,10 @@ function paint(root, o, route = 'live', now = Date.now()) {
           kid.innerHTML = next.children[j].innerHTML
           kid.animate(
             [
-              { opacity: 0.45, translate: '0 7px' },
+              { opacity: 0.4, translate: '0 16px', filter: 'brightness(2.3)' },
               { opacity: 1, translate: 'none' },
             ],
-            { duration: 240 },
+            { duration: 350 / v.speed, easing: 'cubic-bezier(.2,.9,.28,1)' },
           )
         }
       })
@@ -435,18 +511,20 @@ function paint(root, o, route = 'live', now = Date.now()) {
   if (present && (all || route === cardRoute)) {
     put(
       '.graphic',
-      [
-        'Striker',
-        'Bowler',
-        'Tournament player',
-        'Non-striker',
-        'Player of the match',
-        'Player card',
-      ].includes(c)
-        ? playerCard(o)
-        : board(o),
+      o.special
+        ? arena(o.special)
+        : [
+              'Striker',
+              'Bowler',
+              'Tournament player',
+              'Non-striker',
+              'Player of the match',
+              'Player card',
+            ].includes(c)
+          ? playerCard(o)
+          : board(o),
     )
-    let counter = root.querySelector('[data-count]')
+    let counter = root.querySelector(':scope > .graphic [data-count]')
     if (counter) {
       let n = Math.max(0, Math.ceil((o.time - now) / 1000))
       counter.textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')
@@ -457,7 +535,7 @@ function paint(root, o, route = 'live', now = Date.now()) {
     if (fx._k !== ev.at) {
       put('.fx', burst(ev.name, o), ev.at)
       let node = fx.firstChild
-      node.style.animationDelay = -(now - ev.at) + 'ms'
+      for (const anim of node.getAnimations({ subtree: true })) anim.currentTime = Math.max(0, now - ev.at)
       if (v.sound && location.pathname !== '/')
         try {
           let a = new AudioContext(),

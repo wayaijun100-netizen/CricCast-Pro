@@ -1,0 +1,198 @@
+aside button {
+  min-height: 46px;
+  height: clamp(46px, 6.7vh, 75px);
+}
+aside button[data-a='@Tournaments'] {
+  font-size: 10px;
+  letter-spacing: -0.3px;
+}
+@media (max-height: 760px) {
+  aside {
+    gap: 3px;
+    padding: 7px 10px;
+  }
+  aside button {
+    gap: 4px;
+    min-height: 44px;
+  }
+}
+.cuphead {
+  margin: 0 0 18px;
+}
+.cuphead h2 {
+  margin: 0;
+}
+.cuphero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #130e21 url(trophy.png) right 48% / auto 151% no-repeat;
+  border: 1px solid #665236;
+  border-radius: 16px;
+  padding: 30px 32px;
+  margin-bottom: 20px;
+}
+.cuphero:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(92deg, #121221 18%, #171526ed 44%, #100d1c00 78%);
+}
+.cuphero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(113deg, transparent 46%, #ffcd7130 50%, transparent 55%);
+  animation: scanpass 7s infinite;
+  pointer-events: none;
+}
+.cuphero.splash {
+  padding: 64px 42px;
+}
+.cuphero h1 {
+  font:
+    normal clamp(38px, 4vw, 68px)/1 Sport,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 16px 0 4px;
+  max-width: 70%;
+  overflow-wrap: anywhere;
+}
+.grid2 .cuphero {
+  background-size: auto 116%;
+}
+.grid2 .cuphero h1 {
+  font-size: 42px;
+}
+.cuphero p {
+  color: #d4d2df;
+  margin-bottom: 18px;
+}
+.cuphero small,
+.fixtureLine small,
+.tie small {
+  color: #ffce7a;
+  letter-spacing: 1.7px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+.cupmeter {
+  width: min(38%, 410px);
+  background: #ffffff1c;
+  height: 5px;
+  margin-top: 22px;
+  border-radius: 4px;
+}
+.cupmeter i {
+  height: 100%;
+  display: block;
+  background: linear-gradient(90deg, #925eff, #ffcc65);
+  border-radius: 4px;
+}
+.fixtureLine,
+.club,
+.leaderline,
+.pair,
+.tie > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.fixtureLine,
+.club,
+.leaderline {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.leaderline {
+  justify-content: space-between;
+}
+.leaderline span {
+  color: var(--muted);
+}
+.fixtureLine:first-child,
+.club:first-child,
+.leaderline:first-child {
+  padding-top: 0;
+}
+.fixtureLine:last-child,
+.club:last-child,
+.leaderline:last-child {
+  padding-bottom: 0;
+  border: 0;
+}
+.club[draggable='true'] {
+  cursor: grab;
+}
+.club:hover {
+  color: var(--mint);
+}
+.cupspace {
+  margin-top: 20px;
+}
+.pair {
+  font-size: 17px;
+  font-weight: 750;
+  margin-top: 8px;
+}
+.pair em {
+  font: 22px Sport;
+  color: #af8bff;
+}
+.pair .crest,
+.club .crest,
+.tie .crest {
+  width: 32px;
+  height: 32px;
+}
+.fixtureLine p {
+  margin: 3px 0 0;
+}
+.brackets {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  overflow: auto;
+  padding-bottom: 18px;
+}
+.brackets section {
+  min-width: 235px;
+  flex: 1;
+}
+.tie.card {
+  padding: 14px;
+  position: relative;
+  overflow: visible;
+  background: #101018;
+}
+.tie > div {
+  margin-top: 10px;
+}
+.tie:after {
+  content: '';
+  background: #9568f7;
+  width: 32px;
+  height: 2px;
+  position: absolute;
+  left: 100%;
+  top: 50%;
+}
+.won,
+.warn {
+  color: #ffcf7b;
+}
+.check input {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+.director .screen + .row {
+  margin-top: 14px;
+}
+#cupCreate input,
+#cupSetup input {
+  min-width: 0;
+}

@@ -1,4 +1,4 @@
-# CricCast Pro 1.1
+# CricCast Pro 2.0
 
 Score a cricket match on one PC and send animated, transparent overlays to a second PC running vMix Pro.
 
@@ -6,7 +6,23 @@ Score a cricket match on one PC and send animated, transparent overlays to a sec
 
 ![CricCast Pro studio](docs/CricCast-Studio.png)
 
-## What changed in 1.1
+## Tournament workflow
+
+1. Create teams in the team library. Choose **Tournaments → New tournament** and set your venue, playing rules and qualification format. Each registered team has an independent copy of the players and logos. You can use global sponsors or copy selected placements for this event.
+2. Try eight teams, two groups and two qualifiers per group. Select Random draw or drag the registered teams into their groups. Generate 12 group fixtures and set their start times. You can register late arrivals and generate missing pairs before knockouts.
+3. Choose **Fixtures → Start match**, confirm the toss and score in Studio. Official result handles walkovers, abandoned games and tie-breaks. A ruling preserves delivered balls. Record a Super Over separately, then assign the original fixture its official winner.
+4. Use **Bracket → Review next step** to confirm both semifinals and then the final. Check ties with officials. Approved rounds lock earlier scores and pairings. You can roll back a completely unplayed round. Confirm champions and awards, then archive the competition. The player award suggestion values each run at one point, each wicket at 20 and each fielding dismissal at 10.
+5. **Broadcast** previews group draws, tables, leaders, player spotlights, qualifying teams, knockouts, finalists, awards and champions. Use Alt + Left or Right to select a cue, T to take it, and Escape to clear. Use /live or /fullscreen on your streaming PC. The other browser inputs retain their existing routes.
+
+Other formats include straight knockout with byes, direct semifinals, single and double leagues, a league with qualifier and eliminator playoffs, and manual league fixtures followed by knockouts. A league-only event crowns its top-ranked team. A tie on points and NRR requires an operator decision. Previously saved groups remain accessible in Matches and Stats.
+
+![Tournament desk](docs/Tournament.png)
+
+## Animation and performance
+
+All three themes animate the scorebar, player reveals, tables, charts and event graphics. The default is Ultra. If your streaming PC drops frames, change **Themes → Effects** to Balanced or Lite and rehearse again. Operator and streaming PCs both render graphics locally. See the latest release for a video preview.
+
+## Standalone matches and earlier groups
 
 - **Teams and Matches** now have Archive, Restore and Delete. Use Archive finished to hide completed matches in the selected tournament, excluding the active match. A team linked to a saved fixture stays available to its scorecard, even when archived. Deleting a match removes its contributions from the tables. Removing the active match clears the browser feeds.
 - **Matches → Schedule group** creates a single round robin for selected teams. Reuse one tournament name across groups. Open each fixture and confirm the toss before scoring. Check the group tables under Stats.
@@ -17,7 +33,7 @@ Score a cricket match on one PC and send animated, transparent overlays to a sec
 
 ## Windows setup
 
-[Download the latest release](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/latest). Export a backup in Settings before updating and close the old app. Use the same Windows account. Existing fixtures default to League. Version 1.1 saves a one-time copy of the older studio file as studio.json.before-1.1 before writing changes. Keep a separate export for rollback. Version 1.0 cannot interpret an empty 1.1 workspace or its new round metadata.
+[Download the latest release](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/latest). Export a backup in Settings before updating and close the old app. Use the same Windows account. Refresh your existing vMix browser inputs. Version 2.0 saves a one-time copy of the older studio file as studio.json.before-2.0 before writing changes. Keep your external export for rollback. Earlier releases cannot interpret managed tournaments.
 
 
 Install the x64 application on the scoring PC. In **Outputs**, copy the Live URL for your Ethernet adapter. On the streaming PC, use **Add Input → Web Browser** in vMix with that URL and a 1920 × 1080 canvas. Turn on the overlay channel and rehearse a demo match before going live.
@@ -45,14 +61,14 @@ The NSIS script excludes the unbranded executable and default app. The original 
 ## Implementation
 
 - pro/web/engine.js replays delivery records to derive batter, bowler, partnership, target and event data. The last innings is editable.
-- pro/web/app.js handles the operator desk. pro/web/art.js and art.css implement 16:9 output. pro/web/output.js handles event-stream reconnects and timing.
+- pro/web/app.js handles the operator desk. pro/web/hub.js and cups.js handle tournament administration and progression. pro/web/art.js, art.css and motion.css implement 16:9 output. pro/web/output.js handles event-stream reconnects and timing.
 - pro/server.js runs an HTTP listener on all IPv4 interfaces. Administrative calls require loopback and a per-launch token. Read-only browser sources use server-sent events. Use a trusted private network and private firewall scope. Media is stored as PNG by SHA-256 digest. JSON saves use a temporary file and rename with five recent snapshots.
 - pro/desktop.js launches a sandboxed browser window and does not enable renderer Node access. Normal desktop data is under the Electron userData directory.
 
 ## Operational scope
 
-Manual limited-overs scoring. Treat custom local rules, exceptional dismissals, revised targets, competition points and net run rate as subject to official confirmation. Rosters are shared across fixtures. The super over is a separate match. There is no official DLS algorithm, camera return, vMix tally or direct switching API. Browser connections only show attached readers. Use the combined live feed unless you specifically need independent inputs. Backup restores replace the workspace. Keep regular external exports and do not import untrusted JSON.
+Manual limited-overs scoring. Treat custom local rules, exceptional dismissals, revised targets, competition points and net run rate as subject to official confirmation. Rosters are shared across fixtures within a managed tournament. The super over is a separate match. There is no official DLS algorithm, camera return, vMix tally or direct switching API. Browser connections only show attached readers. Use the combined live feed unless you specifically need independent inputs. Backup restores replace the workspace. Keep regular external exports and do not import untrusted JSON.
 
 ## Checks performed
 
-19 automated scoring and tournament tests, all 68 graphic cues rendered on the example fixture, headless Chromium LAN-address read-only client, media imports, shortcut conflict and profile round trip, scoring through a chase, backups and reconnect. The packaged app was smoke-tested on Linux Electron. Installer contents were extracted and checked against the build. Windows installation, hardware acceleration, live vMix rendering, performance and audio playback need local validation.
+26 automated scoring and tournament tests, all 68 graphic cues rendered on the example fixture, headless Chromium LAN-address read-only client, media imports, shortcut conflict and profile round trip, scoring through a chase, backups and reconnect. The packaged app was smoke-tested on Linux Electron. Installer contents were extracted and checked against the build. Windows installation, hardware acceleration, live vMix rendering, performance and audio playback need local validation.

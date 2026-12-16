@@ -1,0 +1,849 @@
+/* Composited foreground lighting, sequenced graphics and sport-specific event stings. */
+.canvas {
+  --spring: cubic-bezier(0.16, 0.95, 0.23, 1);
+  --glint: #edfbff79;
+  --lean: -19deg;
+  --flight: 5.4s;
+}
+.canvas[data-theme='Titan Gold'] {
+  --glint: #ffde87ae;
+  --lean: 24deg;
+  --flight: 6.5s;
+}
+.canvas[data-theme='Hyper Arena'] {
+  --glint: #84eeffbf;
+  --lean: -36deg;
+  --flight: 4s;
+}
+.canvas[data-theme='Titan Gold'] :is(.board, .pcard) {
+  border-top: 5px solid #ffdc8f;
+  box-shadow: 0 14px 80px #160d02ad;
+}
+.canvas[data-theme='Hyper Arena'] :is(.board, .pcard, .bugbar) {
+  filter: drop-shadow(0 0 13px #13bffc50);
+}
+.canvas :is(.board, .pcard, .plate, .coronation) .texture {
+  animation: trackLight calc(13s * var(--speed)) ease-in-out infinite alternate;
+}
+.canvas :is(.board, .pcard, .plate, .ad:not(:empty), .coronation, .scoreline):after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    calc(90deg + var(--lean)),
+    transparent 42%,
+    #ffffff0d 47%,
+    var(--glint) 49.9%,
+    #fff1 50.3%,
+    transparent 57%
+  );
+  animation: scanpass calc(var(--flight) * var(--speed)) ease-in-out infinite;
+  mix-blend-mode: screen;
+  opacity: 0.6;
+}
+.canvas :is(.board, .pcard, .bugbar):before {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, var(--sc) 64%, white 85%, transparent);
+  filter: drop-shadow(0 0 8px var(--sc));
+  animation: tracer calc(3.4s * var(--speed)) ease-in-out infinite;
+}
+.canvas .bugbar:before {
+  bottom: 39px;
+  height: 3px;
+}
+.canvas .bugbar {
+  overflow: hidden;
+  animation: barSweep calc(0.73s * var(--speed)) var(--spring) both;
+}
+.canvas .bugbar .scoreline,
+.canvas .ad {
+  overflow: hidden;
+}
+.canvas .bugbar .scoreline {
+  animation: rise calc(0.5s * var(--speed)) calc(0.26s * var(--speed)) var(--spring) backwards;
+}
+.canvas .bugbar .runs strong {
+  animation: flipup calc(0.52s * var(--speed)) var(--spring) backwards;
+}
+.canvas .bugbar em {
+  animation: strike 1.6s ease-in-out infinite;
+}
+.canvas .dot:not(.empty) {
+  animation: pop calc(0.45s * var(--speed)) var(--spring) both;
+}
+.canvas :is(.plate, .versus) .crest,
+.canvas .heroLogo,
+.canvas .watermark > * {
+  animation: floatmark calc(4s * var(--speed)) ease-in-out infinite alternate;
+}
+.canvas .watermark:not(:empty),
+.canvas .ad:not(:empty) {
+  animation: dropin calc(0.65s * var(--speed)) var(--spring) backwards;
+}
+.canvas .pcard,
+.canvas .board {
+  animation: openPanel calc(0.65s * var(--speed)) var(--spring) backwards;
+}
+.canvas .pcard .face {
+  animation: portraitIn calc(0.75s * var(--speed)) var(--spring) backwards;
+}
+.canvas .pcard .crest {
+  animation: orbitBadge calc(6s * var(--speed)) ease-in-out infinite alternate;
+}
+.canvas .pcard strong,
+.canvas .board > strong,
+.coronation strong {
+  animation: titleIn calc(0.7s * var(--speed)) calc(0.1s * var(--speed)) var(--spring) backwards;
+}
+.canvas .board > label,
+.canvas .pcard label {
+  display: block;
+  animation: rise calc(0.5s * var(--speed)) calc(0.15s * var(--speed)) var(--spring) backwards;
+}
+.canvas .board section {
+  animation: rise calc(0.6s * var(--speed)) calc(0.18s * var(--speed)) var(--spring) backwards;
+}
+.canvas .figures > div,
+.canvas .xi > div,
+.canvas .board tr {
+  animation: statIn calc(0.48s * var(--speed)) calc((0.18s + var(--index, 0) * 0.05s) * var(--speed))
+    var(--spring) backwards;
+}
+.canvas .board tr:nth-child(even) {
+  --from: 120px;
+}
+.canvas .board tr:first-child {
+  background: linear-gradient(109deg, var(--ac), #202136 48%, var(--ac));
+  background-size: 220% 100%;
+  animation-name: statIn, headerGlow;
+  animation-duration: 0.42s, 5s;
+  animation-iteration-count: 1, infinite;
+  animation-direction: normal, alternate;
+}
+.canvas .board tr:not(:first-child) td:last-child {
+  color: var(--sc);
+}
+.canvas .versus > div {
+  animation: duelIn calc(0.8s * var(--speed)) var(--spring) backwards;
+  --enter: -360px;
+}
+.canvas .versus > div:last-child {
+  --enter: 360px;
+}
+.canvas .versus > b {
+  animation: pop calc(0.5s * var(--speed)) calc(0.4s * var(--speed)) var(--spring) backwards;
+  text-shadow: 0 0 48px var(--ac);
+}
+.canvas .board svg rect {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: growbar 0.62s calc(0.3s + var(--index, 0) * 0.04s) var(--spring) backwards;
+}
+.canvas .board svg :is(polyline, line) {
+  stroke-dasharray: 1;
+  animation: drawline 1.45s calc(0.26s + var(--index, 0) * 0.03s) ease-out backwards;
+}
+.canvas .outgoing {
+  position: absolute;
+  inset: 0;
+  animation: panelOut calc(0.3s * var(--speed)) ease-in both;
+}
+.canvas .cupboard {
+  width: 1510px;
+}
+.canvas .cupboard table {
+  font-size: 29px;
+}
+.canvas .cupboard td {
+  padding: 14px 18px;
+  max-width: 480px;
+}
+.canvas .cupboard .versus {
+  margin-bottom: 8px;
+}
+.canvas .cupboard .crest {
+  width: 200px;
+  height: 200px;
+}
+.canvas .cupboard.bracket td:nth-child(3):before {
+  content: 'VS   ';
+  color: var(--sc);
+  font: 25px Sport;
+}
+.canvas .cupboard.bracket tr:first-child td:before {
+  content: '';
+}
+.coronation {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding-left: 150px;
+  isolation: isolate;
+  background: #0c0a19;
+  animation: barSweep 0.85s var(--spring) backwards;
+}
+.coronation:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #080819f9, #0b0a1b97 46%, transparent 68%),
+    url(trophy.png) center/cover;
+  animation: trackLight 10s ease-in-out infinite alternate;
+}
+.coronation section {
+  width: 980px;
+  position: relative;
+  overflow-wrap: anywhere;
+  text-shadow: 0 8px 15px #000;
+}
+.canvas .coronation label {
+  display: block;
+  color: #ffdb8a;
+  letter-spacing: 9px;
+  font-size: 39px;
+  margin-bottom: 24px;
+  animation: rise 0.85s 0.2s backwards;
+}
+.canvas .coronation strong {
+  font-size: clamp(75px, 119px, 140px);
+  line-height: 0.94;
+  display: block;
+  margin-bottom: 30px;
+}
+.canvas .coronation p {
+  font: 600 37px Inter;
+  color: #fff;
+  animation: statIn 0.8s 0.35s backwards;
+}
+.canvas .coronation .crest {
+  width: 212px;
+  height: 212px;
+  animation:
+    pop 0.74s var(--spring) backwards,
+    floatmark 4s ease-in-out infinite alternate;
+}
+.stageGlow {
+  position: absolute;
+  left: 73%;
+  top: 29%;
+  height: 1px;
+  width: 1px;
+  box-shadow: 0 0 170px 94px #ffd46d6e;
+  animation: pulse 3s ease-in-out infinite alternate;
+}
+.streamers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.streamers i,
+.burst .streamers i {
+  position: absolute;
+  top: -50px;
+  left: var(--x);
+  background: linear-gradient(140deg, #ffeb97, #e59823);
+  width: 14px;
+  height: 30px;
+  box-shadow: 0 0 15px #eca62850;
+  animation: confetti var(--t) var(--d) linear infinite;
+}
+.streamers i:nth-child(3n) {
+  background: #fffdf1;
+}
+.streamers i:nth-child(4n) {
+  background: var(--sc);
+}
+/* Event tunnel and perspective camera. */
+.burst {
+  perspective: 1200px;
+  --beam: var(--sc);
+  --flightY: -610px;
+  --flightX: 1140px;
+}
+.burst[data-event='Four'] {
+  --flightY: 193px;
+  --beam: #61ffbd;
+}
+.burst[data-event='Six'] {
+  --flightY: -930px;
+  --beam: #fff29a;
+}
+.burst[data-event='Wicket'],
+.burst[data-event='Hat-trick'] {
+  --flightY: 74px;
+  --flightX: 550px;
+  --beam: #ff385f;
+}
+.burst:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse, #0a071099 5%, transparent 60%, #090412b0),
+    repeating-conic-gradient(from 15deg, #ffffff16 0deg, transparent 3deg, transparent 11deg);
+  animation: dialTurn 15s linear infinite;
+}
+.burst .shock,
+.burst .radiant {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  perspective: 900px;
+}
+.shock div {
+  position: absolute;
+  width: 660px;
+  height: 660px;
+  border: 14px solid var(--beam);
+  border-radius: 100%;
+  box-shadow:
+    inset 0 0 60px var(--beam),
+    0 0 50px var(--beam);
+  animation: blast calc(var(--dur) * 0.54) cubic-bezier(0.1, 0.56, 0.18, 0.98) infinite;
+}
+.shock div:nth-child(2) {
+  animation-delay: 0.11s;
+  border-width: 3px;
+}
+.shock div:nth-child(3) {
+  animation-delay: 0.27s;
+  border-width: 2px;
+}
+.radiant span {
+  position: absolute;
+  height: 8px;
+  width: 310px;
+  background: linear-gradient(90deg, transparent, var(--beam), white);
+  animation: speedline 0.92s var(--d) linear infinite;
+}
+.radiant span:nth-child(odd) {
+  height: 3px;
+  background: white;
+}
+.burst strong {
+  position: relative;
+  z-index: 2;
+  animation:
+    slam calc(var(--dur) * 0.34) var(--spring) backwards,
+    driftWord 2.3s ease-in-out infinite alternate;
+}
+.burst .tag {
+  z-index: 3;
+  max-width: 1750px;
+  text-align: center;
+}
+.comet {
+  width: 325px;
+  height: 325px;
+  position: absolute;
+  z-index: 6;
+  animation: ballFlight calc(0.52 * var(--dur)) linear both;
+}
+.comet > div {
+  position: absolute;
+  inset: 0;
+  background: url(ball.png) center/contain no-repeat;
+  filter: drop-shadow(-14px 10px 42px #f0305559);
+  animation: spinBall 1.1s linear infinite;
+}
+.comet:before {
+  content: '';
+  position: absolute;
+  right: 50%;
+  top: 28%;
+  height: 45%;
+  width: 1200px;
+  background: linear-gradient(90deg, transparent, var(--beam));
+  clip-path: polygon(0 47%, 100% 0, 100% 100%);
+  opacity: 0.85;
+}
+.timber {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  gap: 35px;
+  bottom: 11%;
+  width: 320px;
+  height: 650px;
+  perspective: 800px;
+  z-index: 4;
+  animation: timberOut var(--dur) both;
+}
+.timber b,
+.timber em {
+  width: 50px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #640419, #ff4b69 39%, #ffb7bd 74%, #70011b);
+  border-top: 5px solid #fc9eab;
+  box-shadow: 0 0 35px #ff042555;
+  transform-origin: bottom;
+  animation: stump calc(0.5 * var(--dur)) calc(0.16 * var(--dur)) ease-in both;
+  --fall: -34deg;
+}
+.timber b:nth-child(2) {
+  --fall: 12deg;
+}
+.timber b:nth-child(3) {
+  --fall: 50deg;
+}
+.timber em {
+  position: absolute;
+  top: -18px;
+  left: 61px;
+  width: 95px;
+  height: 23px;
+  background: #ffeae6;
+  box-shadow: 0 0 36px 10px #ff123d;
+  --dx: -650px;
+  animation-name: bail;
+}
+.timber em:last-child {
+  left: 156px;
+  --dx: 650px;
+}
+@keyframes ballFlight {
+  0% {
+    transform: translate3d(-1490px, 400px, -1520px) scale(0.2);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  31% {
+    transform: translate3d(0, 24px, -350px) scale(0.39);
+  }
+  54% {
+    transform: translate3d(calc(var(--flightX) * 0.51), calc(var(--flightY) * 0.43), 140px) scale(0.96);
+  }
+  87% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--flightX), var(--flightY), 910px) scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes spinBall {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes timberOut {
+  0%,
+  23% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes stump {
+  to {
+    transform: rotateZ(var(--fall)) rotateX(-74deg) translateZ(220px);
+  }
+}
+@keyframes bail {
+  0% {
+    transform: translate(0) rotate(0);
+  }
+  50% {
+    transform: translate(calc(var(--dx) * 0.5), -310px) rotate(340deg);
+  }
+  100% {
+    transform: translate(var(--dx), 180px) rotate(690deg);
+  }
+}
+@keyframes dialTurn {
+  from {
+    transform: scale(2) rotate(0);
+  }
+  to {
+    transform: scale(2) rotate(360deg);
+  }
+}
+@keyframes slam {
+  0%,
+  28% {
+    transform: translateZ(-1200px) rotate(-10deg);
+    opacity: 0;
+  }
+  62% {
+    transform: translateZ(125px) skew(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: skew(-5deg);
+  }
+}
+@keyframes driftWord {
+  to {
+    translate: 0 -21px;
+  }
+}
+@keyframes speedline {
+  from {
+    transform: rotate(var(--a)) translateX(180px) translateZ(-850px) scale(var(--depth));
+    opacity: 0;
+  }
+  36% {
+    opacity: 0.95;
+  }
+  to {
+    transform: rotate(var(--a)) translateX(1200px) translateZ(300px) scale(var(--depth));
+    opacity: 0;
+  }
+}
+@keyframes blast {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+@keyframes confetti {
+  0% {
+    transform: translate(0) rotateX(0) rotateZ(0);
+  }
+  100% {
+    transform: translate(-90px, 1200px) rotateX(800deg) rotateZ(370deg);
+  }
+}
+@keyframes trackLight {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translate(-1.8%, 1%);
+  }
+}
+@keyframes scanpass {
+  0%,
+  10% {
+    transform: translateX(-95%);
+  }
+  55%,
+  100% {
+    transform: translateX(95%);
+  }
+}
+@keyframes tracer {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(280%);
+  }
+}
+@keyframes barSweep {
+  from {
+    clip-path: polygon(0 0, 0 0, -15% 100%, -15% 100%);
+    opacity: 0;
+  }
+  to {
+    clip-path: polygon(0 0, 120% 0, 100% 100%, 0 100%);
+  }
+}
+@keyframes flipup {
+  from {
+    transform: perspective(180px) rotateX(-80deg);
+    opacity: 0;
+  }
+}
+@keyframes strike {
+  50% {
+    translate: 5px;
+    filter: drop-shadow(0 0 6px var(--sc));
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0.25;
+    opacity: 0;
+  }
+  64% {
+    scale: 1.1;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes floatmark {
+  to {
+    translate: 0 -5px;
+    filter: drop-shadow(0 0 12px var(--ac));
+  }
+}
+@keyframes rise {
+  from {
+    translate: 0 32px;
+    opacity: 0;
+  }
+}
+@keyframes dropin {
+  from {
+    translate: 0 -85px;
+    opacity: 0;
+  }
+}
+@keyframes openPanel {
+  from {
+    opacity: 0;
+    translate: 0 66px;
+    scale: 0.84;
+  }
+  60% {
+    scale: 1.012;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes portraitIn {
+  from {
+    translate: -235px 0;
+    opacity: 0;
+  }
+}
+@keyframes orbitBadge {
+  from {
+    transform: perspective(500px) rotateY(-24deg);
+  }
+  to {
+    transform: perspective(500px) rotateY(24deg) scale(1.08);
+  }
+}
+@keyframes titleIn {
+  from {
+    opacity: 0;
+    translate: 80px 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes statIn {
+  from {
+    translate: var(--from, -120px) 0;
+    opacity: 0;
+  }
+}
+@keyframes headerGlow {
+  to {
+    background-position: 100% 0;
+  }
+}
+@keyframes duelIn {
+  from {
+    translate: var(--enter) 0;
+    opacity: 0;
+  }
+}
+@keyframes growbar {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes drawline {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes panelOut {
+  from {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+  to {
+    opacity: 0;
+    clip-path: inset(0 0 0 100%);
+    translate: 50px 0;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+    scale: 1.4;
+  }
+}
+.canvas:not([data-motion='Ultra'])
+  :is(.burst:before, .stageGlow, .shock div:nth-child(3), .streamers i:nth-child(even)) {
+  display: none;
+}
+.canvas[data-motion='Lite'] :is(.shock, .timber, .radiant, .streamers, .flash, .comet:before) {
+  display: none;
+}
+.canvas[data-motion='Lite'] :is(.texture, .plate .crest, .watermark > *, .pcard .crest) {
+  animation: none;
+}
+.canvas[data-motion='Lite'] :is(.bugbar, .board, .pcard, .burst, .comet > div) {
+  filter: none;
+}
+.canvas[data-motion='Lite'] :is(.pcard, .board, .plate, .coronation, .scoreline):after {
+  display: none;
+}
+
+.canvas .treedraw {
+  width: 1510px;
+  padding: 36px 90px;
+}
+.canvas .treedraw section {
+  display: flex;
+  gap: 92px;
+  justify-content: center;
+}
+.canvas .treedraw > strong {
+  font-size: 76px;
+  margin: 4px auto 8px;
+}
+.branch {
+  flex: 1;
+  max-width: 400px;
+}
+.branch h4 {
+  margin: 0 0 10px;
+  font-size: 28px;
+  text-transform: uppercase;
+  color: var(--sc);
+  letter-spacing: 3px;
+}
+.branch > div {
+  height: 648px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+}
+.branch article {
+  background: linear-gradient(105deg, #101524f5, #1d1a35f0);
+  position: relative;
+  border-left: 5px solid var(--ac);
+  text-align: left;
+  animation: statIn 0.55s calc(0.25s + var(--index) * 0.12s) var(--spring) backwards;
+}
+.branch:not(:last-child) article:after,
+.branch:not(:first-child) article:before {
+  content: '';
+  position: absolute;
+  width: 49px;
+  height: 4px;
+  top: 50%;
+  left: 100%;
+  background: var(--sc);
+  box-shadow: 0 0 14px var(--sc);
+}
+.branch:not(:first-child) article:before {
+  left: -52px;
+}
+.branch small {
+  display: block;
+  padding: 4px 14px;
+  background: #ffffff19;
+  font: 700 19px Inter;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.branch article > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 3px 14px;
+  font: 39px Sport;
+}
+.branch article .advanced {
+  color: var(--sc);
+  background: linear-gradient(90deg, #23cdbb1f, transparent);
+}
+.branch .crest {
+  width: 44px;
+  height: 44px;
+}
+.branch b {
+  margin-left: auto;
+  font: 800 28px Inter;
+}
+.canvas
+  .treedraw:has(.branch:first-child article:nth-child(4))
+  .branch:first-child
+  article:nth-child(odd):after,
+.canvas
+  .treedraw:has(.branch:nth-last-child(2) article:nth-child(2))
+  .branch:nth-last-child(2)
+  article:first-child:after {
+  border-top: 4px solid var(--sc);
+  border-right: 4px solid var(--sc);
+  height: 81px;
+  background: none;
+  box-shadow: none;
+  width: 45px;
+}
+.canvas
+  .treedraw:has(.branch:first-child article:nth-child(4))
+  .branch:first-child
+  article:nth-child(even):after,
+.canvas
+  .treedraw:has(.branch:nth-last-child(2) article:nth-child(2))
+  .branch:nth-last-child(2)
+  article:nth-child(2):after {
+  border-bottom: 4px solid var(--sc);
+  border-right: 4px solid var(--sc);
+  height: 81px;
+  background: none;
+  box-shadow: none;
+  width: 45px;
+  top: auto;
+  bottom: 50%;
+}
+.canvas
+  .treedraw:has(.branch:nth-last-child(2) article:nth-child(2))
+  .branch:nth-last-child(2)
+  article:nth-child(-n + 2):after {
+  height: 162px;
+}
+.canvas .treedraw .branch:only-child article:after,
+.canvas .treedraw .branch:only-child article:before {
+  display: none;
+}
+.canvas .pcard strong,
+.canvas .board strong,
+.canvas .coronation strong {
+  overflow-wrap: anywhere;
+}
+.canvas .pcard label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas:not([data-motion='Ultra']) .burst:before,
+.canvas[data-motion='Lite'] .comet:before {
+  display: none;
+}
+.canvas .treedraw.separate .branch article:after,
+.canvas .treedraw.separate .branch article:before {
+  display: none;
+}

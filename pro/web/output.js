@@ -13,13 +13,14 @@ stream.onmessage = (e) => {
 }
 window.onresize = update
 setInterval(() => {
-  if (live) {
+  if (live && !live.idle) {
     const now = Date.now() + delta
     if (live.queue.length || live.until || live.sponsor || live.card === 'Countdown') {
       live.queue = live.queue.filter((e) => e.end > now)
       if (live.until && live.until <= now) {
         live.until = 0
         live.card = ''
+        live.special = null
       }
       update()
     }

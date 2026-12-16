@@ -19,6 +19,7 @@ const token = location.hash.slice(1),
   main = $('main'),
   nav = {
     Studio: 'radio',
+    Tournaments: 'trophy',
     Matches: 'calendar-days',
     Teams: 'users',
     Graphics: 'layers',
@@ -152,10 +153,18 @@ for (let i = 0; i <= 6; i++) names[i] = i + ' runs'
 Object.values(family)
   .flat()
   .forEach((c) => (names['!' + c] = c))
-Object.keys(nav).forEach((p, j) => {
-  names['@' + p] = 'Go to ' + p
-  defaults['@' + p] = 'Alt+' + ((j + 1) % 10)
-})
+names.cupPrev = 'Tournament preview • previous'
+names.cupNext = 'Tournament preview • next'
+defaults.cupPrev = 'Alt+ArrowLeft'
+defaults.cupNext = 'Alt+ArrowRight'
+names['@Tournaments'] = 'Go to Tournaments'
+defaults['@Tournaments'] = 'Ctrl+Alt+T'
+Object.keys(nav)
+  .filter((x) => x !== 'Tournaments')
+  .forEach((p, j) => {
+    names['@' + p] = 'Go to ' + p
+    defaults['@' + p] = 'Alt+' + ((j + 1) % 10)
+  })
 function key(id) {
   return D.keys[id] ?? defaults[id] ?? ''
 }
@@ -189,7 +198,7 @@ function groupName(m) {
   return m.round === 'Group' ? 'Group ' + m.pool : m.round || 'League'
 }
 function eligible() {
-  return D.teams.flatMap((t, j) => (t.archived ? [] : [[j, t.name]]))
+  return D.teams.flatMap((t, j) => (t.archived || t.cupId ? [] : [[j, t.name]]))
 }
 function readyTeams() {
   if (eligible().length >= 2) return true
@@ -257,6 +266,13 @@ function manage(kind, index, op, confirmed = false) {
     ? item.stage + ' · ' + item.teams.map((id) => D.teams[id].code).join(' vs ')
     : item.name
   const linked = isMatch ? [] : D.matches.filter((m) => m.teams.includes(index))
+  if (isMatch && item.cupId && D.cups.find((c) => c.id === item.cupId)?.archived)
+    throw Error('Restore this tournament in Tournaments first.')
+  if (isMatch && op === 'delete' && item.cupId && !item.super) {
+    const cup = D.cups.find((c) => c.id === item.cupId)
+    if (cup.rounds.length || cup.finished)
+      throw Error('Roll back pending rounds in Tournaments before removing this fixture.')
+  }
   if (op === 'delete' && linked.length) {
     modal(
       'Keep linked scorecards',
@@ -332,11 +348,26 @@ function idle() {
 }
 
 function compute() {
-  D.schemaVersion = 2
+  D.schemaVersion = 3
+  D.cups ??= []
+  if (D.until && D.until < Date.now()) D.special = null
+  const event = D.cups.find((c) => c.id === D.special?.id)
+  const scene = event
+    ? {
+        special: D.special,
+        style: { ...D.style, logo: event.logo || D.style.logo },
+        queue: [],
+        sponsors: [],
+        card: 'Tournament',
+        until: D.until,
+        bug: D.bug,
+      }
+    : null
   M = D.matches[D.active]
   if (!M) {
+    if (!scene) D.until = 0
     S = I = summary = null
-    D.output = O = { idle: true }
+    D.output = O = scene ? { ...scene, standalone: true } : { idle: true, queue: [] }
     return
   }
   summary = Competition.report(D, M.title)
@@ -373,6 +404,12 @@ function compute() {
       summary.standings[0]?.pool ??
       '',
   }
+  const cup = D.cups.find((c) => c.id === M.cupId)
+  if (cup) {
+    O.style = { ...D.style, logo: cup.logo || D.style.logo }
+    O.sponsors = cup.sponsors ?? D.sponsors
+  }
+  if (scene) O = { ...O, card: scene.card, special: scene.special, until: scene.until }
   D.output = O
 }
 function save(files) {
@@ -406,7 +443,7 @@ function header() {
     `<div class="wordmark">${logo}<b>CricCast</b><em>PRO</em></div><div class="vline"></div>${btn('@Matches', esc(M?.title || 'Choose match') + ico('chevron-down', 16), 'trophy', 'matchTitle')}<div class=push></div><span id="server"></span>${go('Output', 'Outputs', 'monitor-up', 'outBtn')}<div class=vline></div>${go('Shortcuts', '', 'keyboard', 'plain')}${go('Settings', '', 'settings', 'plain')}`
   $('aside').innerHTML =
     Object.entries(nav)
-      .slice(0, 9)
+      .slice(0, 10)
       .map(([p, ic]) =>
         btn(
           '@' + p,
@@ -426,13 +463,24 @@ function health() {
     box.innerHTML = `<i class="led ${failed || statusInfo.error ? 'bad' : ''}"></i>${failed ? 'Save failed' : statusInfo.error ? 'Disconnected' : statusInfo.peers ? statusInfo.peers + ' connected' : 'Server online'}`
 }
 function monitor() {
-  return `<div class="screen"><div class="canvas"></div><div class="screenTag">${preview ? 'PREVIEW' : 'PROGRAM'}</div>${btn('expand', '', 'maximize', 'expand', 'Expand monitor')}</div>`
+  return `<div class="screen"><div class="canvas"></div><div class="screenTag">${preview || page === 'Tournaments' ? 'PREVIEW' : 'PROGRAM'}</div>${btn('expand', '', 'maximize', 'expand', 'Expand monitor')}</div>`
 }
 function view() {
   let o = O
+  if (page === 'Tournaments' && hubTab === 'Broadcast' && getCup()) {
+    const c = getCup()
+    return paint($('.canvas'), {
+      style: { ...D.style, logo: c.logo || D.style.logo },
+      card: 'Tournament',
+      queue: [],
+      sponsors: [],
+      special: hubPreview,
+    })
+  }
   if (preview)
     o = {
       ...O,
+      special: null,
       until: 0,
       card: group(preview) === 'Events' ? '' : preview,
       queue:
@@ -514,9 +562,15 @@ function graphics() {
 
 function completeIds() {
   return D.matches.flatMap((m, j) => {
-    if (j === D.active || m.archived || m.pending || (matchFilter && m.title !== matchFilter)) return []
+    if (
+      j === D.active ||
+      m.archived ||
+      (m.pending && !m.decision) ||
+      (matchFilter && m.title !== matchFilter)
+    )
+      return []
     const i = m.innings.at(-1)
-    return i.target && calc(m, i, D.teams).done ? [j] : []
+    return m.decision || (i.target && calc(m, i, D.teams).done) ? [j] : []
   })
 }
 function matches() {
@@ -528,7 +582,11 @@ function matches() {
     titles(
       'Match centre',
       'Organize fixtures by tournament. Archived results still count in statistics.',
-      row(btn('schedule', 'Schedule group', 'calendar-days'), btn('new', 'New match', 'plus', 'primary')),
+      row(
+        go('Tournaments', 'Tournaments', 'trophy'),
+        btn('schedule', 'Schedule group', 'calendar-days'),
+        btn('new', 'New match', 'plus', 'primary'),
+      ),
     ) +
     `<div class="tabs">${btn('currentMatches', 'Matches · ' + D.matches.filter((m) => !m.archived).length, '', matchArchive ? '' : 'active')}${btn('pastMatches', 'Archived · ' + D.matches.filter((m) => m.archived).length, '', matchArchive ? 'active' : '')}<div class="push"></div>${!matchArchive && completeIds().length ? btn('archiveFinished', 'Archive finished', 'eye-off', 'subtle') : ''}<select aria-label="Filter by tournament"  id="fixtureFilter">${opt([['', 'All tournaments'], ...options], matchFilter)}</select></div>` +
     (visible.length
@@ -536,11 +594,14 @@ function matches() {
           .map(({ m, j }) => {
             const inn = m.innings.map((i) => calc(m, i, D.teams)),
               s = inn.at(-1)
-            const result = outcome(s) || (m.pending ? 'Scheduled' : s.done ? 'Innings break' : 'In progress')
+            const result =
+              decisionText(m) ||
+              outcome(s) ||
+              (m.pending ? 'Scheduled' : s.done ? 'Innings break' : 'In progress')
             return panel(
               esc(m.title),
               `<div class="match">${crest(s.bat)}${esc(s.bat.code)} <b>${s.score}</b><span>vs</span> ${esc(s.bowl.code)}${inn.length > 1 ? '<b>' + inn[0].score + '</b>' : ''}${crest(s.bowl)}</div><p>${esc(m.stage)} · ${esc(m.venue)} · ${m.overs} overs<br>${esc(result)}</p>` +
-                `<div class="tools">${matchArchive ? '' : row(j === D.active ? btn('setup', 'Match settings', 'settings') : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', 'primary'), btn('clone:' + j, 'Rematch', 'refresh-cw'))}${recordButtons('Match', j, matchArchive)}</div>`,
+                `<div class="tools">${matchArchive ? '' : row(m.decision ? '' : j === D.active ? btn('setup', 'Match settings', 'settings') : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', 'primary'), m.cupId ? btn('cupOpen:' + m.cupId + ':Fixtures', 'Tournament', 'trophy') : btn('clone:' + j, 'Rematch', 'refresh-cw'))}${recordButtons('Match', j, matchArchive)}</div>`,
               (j === D.active ? '<span class="badge">ACTIVE</span>' : '') +
                 '<span class="sub">' +
                 esc(groupName(m)) +
@@ -557,16 +618,24 @@ function matches() {
   )
 }
 function teams() {
-  const list = D.teams.map((a, j) => ({ a, j })).filter(({ a }) => !!a.archived === teamArchive)
+  const list = D.teams
+    .map((a, j) => ({ a, j }))
+    .filter(({ a }) => (a.cupId || null) === rosterCup && !!a.archived === teamArchive)
   if (!list.some((x) => x.j === teamId)) teamId = list[0]?.j ?? -1
   let t = D.teams[teamId]
   return (
     titles(
-      'Teams & players',
-      'Archive squads to hide them from new matches and keep historical results.',
-      btn('team', 'Add team', 'plus', 'primary'),
+      rosterCup ? 'Tournament squad' : 'Teams & players',
+      rosterCup
+        ? 'Changes stay within this tournament.'
+        : 'Archive squads to hide them from new matches and keep historical results.',
+      rosterCup
+        ? btn('cupOpen:' + rosterCup + ':Teams', 'Back to draw', 'arrow-left')
+        : btn('team', 'Add team', 'plus', 'primary'),
     ) +
-    `<div class="tabs">${btn('currentTeams', 'Teams · ' + D.teams.filter((t) => !t.archived).length, '', teamArchive ? '' : 'active')}${btn('pastTeams', 'Archived · ' + D.teams.filter((t) => t.archived).length, '', teamArchive ? 'active' : '')}</div>` +
+    (rosterCup
+      ? ''
+      : `<div class="tabs">${btn('currentTeams', 'Teams · ' + D.teams.filter((t) => !t.cupId && !t.archived).length, '', teamArchive ? '' : 'active')}${btn('pastTeams', 'Archived · ' + D.teams.filter((t) => t.archived).length, '', teamArchive ? 'active' : '')}</div>`) +
     (!t
       ? blank(
           teamArchive ? 'No archived teams' : 'No teams yet',
@@ -585,7 +654,7 @@ function teams() {
                 btn('editTeam', 'Team details', 'pencil'),
                 btn('addPlayer', 'Add player', 'plus'),
               ),
-          recordButtons('Team', teamId, teamArchive),
+          rosterCup ? '' : recordButtons('Team', teamId, teamArchive),
         ) +
         `<div class="roster">${t.players.map((p, j) => `<div class="card rosteritem">${portrait(p)}<div><b>${esc(p.name)}</b><p>#${esc(p.no)} · ${esc(p.role)}</p></div><div class="push"></div>${teamArchive ? '' : file('p' + j, 'Photo') + btn('editPlayer:' + j, '', 'pencil', 'plain', 'Edit player')}</div>`).join('')}</div>`)
   )
@@ -599,7 +668,17 @@ const themes = {
 function appearance() {
   let v = D.style
   return (
-    titles('Broadcast themes', 'All graphics use your saved palette and texture.') +
+    titles(
+      'Broadcast themes',
+      'Preview the motion here without changing the live feed.',
+      M
+        ? row(
+            ...['Six', 'Player card', 'Match intro', 'Points table'].map((c) =>
+              btn('preview:' + c, c, 'play'),
+            ),
+          )
+        : '',
+    ) +
     `<div class="themes">${Object.entries(themes)
       .map(([name, [a, b, h]]) =>
         btn(
@@ -611,7 +690,7 @@ function appearance() {
       )
       .join(
         '',
-      )}</div><div class="grid2">${monitor()}${panel('Customize output', form('look', row(field('accent', 'Accent', v.accent, 'color'), field('secondary', 'Highlight', v.secondary, 'color'), field('mode', 'Scorebar', D.mode, ['Standard', 'Compact'])) + row(num('size', 'Scale %', v.size, 50, 112), num('bottom', 'Bottom margin %', v.bottom, 0, 80), num('speed', 'Motion speed', v.speed, 0.5, 2, 0.1)) + row(file('logo', 'Corner logo'), file('texture', 'Panel texture'), btn('resetImg:texture', 'Default texture'))))}</div>`
+      )}</div><div class="grid2">${monitor()}${panel('Customize output', form('look', row(field('accent', 'Accent', v.accent, 'color'), field('secondary', 'Highlight', v.secondary, 'color'), field('mode', 'Scorebar', D.mode, ['Standard', 'Compact']), field('motion', 'Effects', v.motion || 'Ultra', ['Ultra', 'Balanced', 'Lite'])) + row(num('size', 'Scale %', v.size, 50, 112), num('bottom', 'Bottom margin %', v.bottom, 0, 80), num('speed', 'Motion speed', v.speed, 0.5, 2, 0.1)) + row(file('logo', 'Corner logo'), file('texture', 'Panel texture'), btn('resetImg:texture', 'Default texture'))))}</div>`
   )
 }
 function sponsors() {
@@ -720,7 +799,7 @@ function shortcuts() {
 function settings() {
   let v = D.style
   return (
-    titles('Studio settings', 'CricCast Pro 1.1 • Local production workspace') +
+    titles('Studio settings', 'CricCast Pro 2.0 • Local production workspace') +
     `<div class=grid2>${panel(
       'Graphics automation',
       form(
@@ -750,6 +829,7 @@ function render() {
       ? idle()
       : {
           Studio: studio,
+          Tournaments: hub,
           Graphics: graphics,
           Matches: matches,
           Teams: teams,
@@ -782,6 +862,11 @@ function enqueue(name) {
   D.queue.push({ name, at, end: at + D.style.duration * 1000 })
 }
 function take(c) {
+  if (D.special) {
+    D.until = 0
+    D.card = ''
+  }
+  D.special = null
   preview = ''
   if (group(c) === 'Events') enqueue(c)
   else {
@@ -792,6 +877,7 @@ function take(c) {
   update()
 }
 function clearAll(all = false) {
+  D.special = null
   preview = ''
   D.card = ''
   D.queue = []
@@ -889,15 +975,15 @@ function moreDelivery(k = '') {
   )
 }
 function matchForm(src, edit = false, startId = null) {
-  if (!edit && startId === null && !readyTeams()) return
+  if (!edit && !src?.cupId && startId === null && !readyTeams()) return
   const opts = D.teams.flatMap((t, j) =>
-    !t.archived || ((edit || startId !== null) && src.teams.includes(j)) ? [[j, t.name]] : [],
+    (!t.cupId && !t.archived && !src?.cupId) || src?.teams.includes(j) ? [[j, t.name]] : [],
   )
   if (src && src.teams.some((id) => !opts.some(([j]) => id === j)))
     return toast('Restore both teams before scheduling a rematch.')
 
   let m = src || {
-    title: matchFilter || M?.title || D.matches.at(-1)?.title || '',
+    title: M?.cupId ? '' : matchFilter || M?.title || D.matches.at(-1)?.title || '',
     stage: 'Match ' + (D.matches.length + 1),
     venue: M?.venue || '',
     teams: opts.slice(0, 2).map(([id]) => id),
@@ -917,18 +1003,30 @@ function matchForm(src, edit = false, startId = null) {
     form(
       edit ? 'editMatch' : 'newMatch',
       (startId !== null ? `<input type="hidden" name="startId" value="${startId}">` : '') +
-        field('title', 'Tournament', m.title, 'text', 'required maxlength=55') +
+        field('title', 'Tournament', m.title, 'text', m.cupId ? 'readonly' : 'required maxlength=55') +
         row(
-          field('round', 'Round', m.round || 'League', Competition.rounds),
-          field('pool', 'Group (group round only)', m.pool || '', 'text', 'maxlength=16 placeholder="A"'),
+          field('round', 'Round', m.round || 'League', m.cupId ? [m.round] : Competition.rounds),
+          field(
+            'pool',
+            'Group (group round only)',
+            m.pool || '',
+            'text',
+            m.cupId ? 'readonly' : 'maxlength=16 placeholder="A"',
+          ),
         ) +
         row(
-          field('stage', 'Fixture', m.stage, 'text', 'required maxlength=50'),
+          field(
+            'stage',
+            'Fixture',
+            m.stage,
+            'text',
+            m.cupId && (m.stage === 'Super over' || m.ko) ? 'readonly' : 'required maxlength=50',
+          ),
           field('venue', 'Venue', m.venue, 'text', 'required maxlength=65'),
         ) +
         row(
-          field('a', 'Team A', m.teams[0], opts, startId !== null ? 'disabled' : lock),
-          field('b', 'Team B', m.teams[1], opts, startId !== null ? 'disabled' : lock),
+          field('a', 'Team A', m.teams[0], opts, m.cupId || startId !== null ? 'disabled' : lock),
+          field('b', 'Team B', m.teams[1], opts, m.cupId || startId !== null ? 'disabled' : lock),
         ) +
         row(
           field(
@@ -944,7 +1042,7 @@ function matchForm(src, edit = false, startId = null) {
           field('choice', 'Decision', m.choice, ['Bat', 'Bowl'], lock),
         ) +
         row(
-          field('format', 'Format', m.overs, [
+          field('format', 'Format', [5, 10, 20, 50].includes(m.overs) ? m.overs : 0, [
             [5, 'T5'],
             [10, 'T10'],
             [20, 'T20'],
@@ -1048,6 +1146,8 @@ function act(id) {
     return dialog.close()
   }
   if (failed) return
+  if (a.startsWith('cup')) return hubAction(id)
+  if (a === '@Teams') rosterCup = null
   if (id.startsWith('@')) return navTo(id.slice(1))
   if (
     !M &&
@@ -1076,6 +1176,41 @@ function act(id) {
       ].includes(a))
   )
     return toast('Open a match first.')
+  if (
+    M?.cupId &&
+    [
+      'undo',
+      'redo',
+      'next',
+      'backInn',
+      'closeInn',
+      'edit',
+      'retire',
+      'target',
+      'setup',
+      'line',
+      'swap',
+      'more',
+      'Wd',
+      'Nb',
+      'W',
+      'B',
+      'Lb',
+      'Pen',
+      'shot',
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+    ].includes(a)
+  ) {
+    const c = D.cups.find((c) => c.id === M.cupId)
+    if (!M.super && (c.finished || c.rounds.length > (M.ko || 0)))
+      return toast('Result locked after progression. See Tournaments → Bracket.')
+  }
   if (id.startsWith('!')) return take(id.slice(1))
   if (/^[0-6]$/.test(id)) return deliver({ r: +id })
   if (['Wd', 'Nb', 'B', 'Lb', 'W', 'Pen', 'more'].includes(a)) return moreDelivery(a === 'more' ? '' : a)
@@ -1101,8 +1236,10 @@ function act(id) {
       D.card = ''
       return take('Points table')
     case 'bracket':
+      if (M?.cupId) return hubAction('cupOpen:' + M.cupId + ':Bracket')
       return bracketForm()
     case 'manageTeams':
+      rosterCup = null
       dialog.close()
       teamArchive = false
       return navTo('Teams')
@@ -1153,7 +1290,7 @@ function act(id) {
     case 'bar':
     case 'bug':
     case 'sponsor':
-      if (a === 'sponsor' && !D.sponsor && !D.sponsors.some((x) => x.event === 'Rotation'))
+      if (a === 'sponsor' && !D.sponsor && !(O.sponsors || D.sponsors).some((x) => x.event === 'Rotation'))
         return navTo('Sponsors')
       D[a] = !D[a]
       break
@@ -1230,11 +1367,14 @@ function act(id) {
     case 'new':
       return matchForm()
     case 'clone':
+      if (D.matches[j].cupId) return hubAction('cupOpen:' + D.matches[j].cupId + ':Fixtures')
       return matchForm({ ...D.matches[j], stage: 'Match ' + (D.matches.length + 1) })
     case 'load':
+      if (D.matches[j].decision) return hubAction('cupOpen:' + D.matches[j].cupId + ':Fixtures')
       if (D.matches[j].pending) return matchForm(D.matches[j], false, j)
       return switchMatch(j)
     case 'team':
+      if (k == null) rosterCup = null
       if (k == null && page !== 'Teams') navTo('Teams')
       if (k != null) {
         teamId = j
@@ -1346,29 +1486,7 @@ function act(id) {
         .then(() => api('backup'))
         .then((b) => download('CricCast-' + Date.now() + '.json', JSON.stringify(b)))
     case 'csv':
-      return download(
-        'CricCast-Stats.csv',
-        Object.entries(reportTables())
-          .map(([name, data]) =>
-            [
-              name,
-              ...data.map((r) =>
-                r
-                  .map(
-                    (x) =>
-                      '"' +
-                      String(x)
-                        .replace(/^[=+@-]/, "'$&")
-                        .replaceAll('"', '""') +
-                      '"',
-                  )
-                  .join(','),
-              ),
-            ].join('\r\n'),
-          )
-          .join('\r\n\r\n'),
-        'text/csv',
-      )
+      return exportStats(reportTables())
     default:
       return
   }
@@ -1380,8 +1498,11 @@ function submit(f) {
   const x = Object.fromEntries(new FormData(f)),
     t = D.teams[teamId]
   let { name, role, code } = x
+  if (f.id.startsWith('cup')) return hubSubmit(f, x)
   switch (f.id) {
     case 'schedule': {
+      if (D.cups.some((c) => c.title === x.title.trim()))
+        throw Error('Schedule managed fixtures in Tournaments.')
       const matches = Competition.fixtures(D, {
         ...x,
         overs: +x.overs,
@@ -1490,6 +1611,11 @@ function submit(f) {
         toss = +(x.toss ?? M?.toss ?? 0),
         choice = x.choice ?? M?.choice ?? 'Bat',
         teams = x.a != null ? [+x.a, +x.b] : (x.startId != null ? D.matches[+x.startId] : M).teams
+      const old = edit ? M : x.startId != null ? D.matches[+x.startId] : x.stage === 'Super over' ? M : null
+      if (D.cups.some((c) => c.title === x.title.trim() && c.id !== old?.cupId))
+        throw Error('Schedule managed fixtures in Tournaments.')
+      if (old?.cupId && !old.super && x.stage === 'Super over' && (edit || x.startId != null))
+        throw Error('Choose a different fixture name.')
       if (teams[0] === teams[1]) throw Error('Select two different teams.')
       let pool =
         x.round === 'Group'
@@ -1517,6 +1643,7 @@ function submit(f) {
       )
         throw Error('A team already belongs to a different group in this tournament.')
       let m = {
+        ...(old?.cupId ? { cupId: old.cupId, ko: old.ko, slot: old.slot, when: old.when } : {}),
         round: x.round,
         pool,
         startedAt: edit ? M.startedAt : Date.now(),
@@ -1530,7 +1657,10 @@ function submit(f) {
         stage: x.stage.trim(),
         free: !!+x.free,
         super: x.stage === 'Super over',
-        innings: edit && x.a == null ? M.innings : [newInnings(choice === 'Bat' ? toss : 1 - toss)],
+        innings:
+          edit && x.a == null && (!M.cupId || I.balls.length || M.innings.length > 1 || M.demo)
+            ? M.innings
+            : [newInnings(choice === 'Bat' ? toss : 1 - toss)],
       }
       for (let k of ['overs', 'bpo', 'pp', 'limit', 'nb', 'wide']) m[k] = +x[k]
       m.pp = Math.min(m.overs, m.pp)
@@ -1550,7 +1680,12 @@ function submit(f) {
       if (
         !code ||
         !name.trim() ||
-        D.teams.some((a, j) => (f.id === 'team' || teamId !== j) && (a.code === code || a.name === name))
+        D.teams.some(
+          (a, j) =>
+            a.cupId === (f.id === 'team' ? undefined : t?.cupId) &&
+            (f.id === 'team' || teamId !== j) &&
+            (a.code === code || a.name === name),
+        )
       )
         throw Error('Use a unique name and code.')
       let obj = { name, code, color: x.color }
@@ -1586,6 +1721,7 @@ function submit(f) {
         size: +x.size,
         bottom: +x.bottom,
         speed: +x.speed,
+        motion: x.motion,
       })
       D.mode = x.mode
       break
@@ -1613,7 +1749,8 @@ function submit(f) {
   toast('Saved')
 }
 function setImg(id, url) {
-  if (id === 'team') D.teams[teamId].logo = url
+  if (id.startsWith('cupLogo')) D.cups.find((c) => c.id === id.split(':')[1]).logo = url
+  else if (id === 'team') D.teams[teamId].logo = url
   else if (id.startsWith('p')) D.teams[teamId].players[+id.slice(1)].photo = url
   else if (id.startsWith('s')) D.sponsors[+id.slice(1)].logo = url
   else D.style[id] = url
@@ -1677,6 +1814,7 @@ document.onchange = async (e) => {
       for (let m of b.state.matches) for (let i of m.innings) calc(m, i, b.state.teams)
       if (!confirm('Replace all matches, teams and settings from this backup?')) return
       D = b.state
+      hubId = rosterCup = null
       teamArchive = matchArchive = false
       matchFilter = ''
       poolView = null
@@ -1758,6 +1896,16 @@ document.onkeydown = (e) => {
   let id = Object.keys(names).find((id) => k && key(id) === k)
   if (!id) return
   if (
+    page === 'Tournaments' &&
+    getCup() &&
+    hubTab === 'Broadcast' &&
+    ['cupPrev', 'cupNext', 'take'].includes(id)
+  ) {
+    e.preventDefault()
+    return run(id === 'take' ? 'cupLive' : id)
+  }
+  if (['cupPrev', 'cupNext'].includes(id)) return
+  if (
     !['Studio', 'Graphics'].includes(page) &&
     !id.startsWith('@') &&
     !['panic', 'backup', 'clear'].includes(id)
@@ -1781,6 +1929,7 @@ async function boot() {
   let a = await api('state')
   rev = a.rev
   D = a.state || example()
+  D.special = null
   D.queue = []
   D.card = ''
   D.until = 0
@@ -1792,12 +1941,20 @@ async function boot() {
     if ((D.until && now > D.until) || D.queue.some((e) => e.end <= now)) {
       if (D.until && D.until < now) {
         D.card = ''
+        D.special = null
         D.until = 0
       }
       compute()
       if (page === 'Studio') refreshStudio()
+      else if (page === 'Tournaments' && !D.special) render()
+      else if ($('.canvas')) view()
     }
-    if ($('.canvas') && (D.queue.length || D.sponsor || D.card === 'Countdown' || preview)) view()
+    if (
+      $('.canvas') &&
+      page !== 'Tournaments' &&
+      (D.queue.length || D.sponsor || D.card === 'Countdown' || preview)
+    )
+      view()
   }, 90)
   window.onresize = () => {
     if ($('.canvas')) view()
@@ -1805,3 +1962,29 @@ async function boot() {
   document.onfullscreenchange = () => setTimeout(view, 60)
 }
 boot().catch((e) => modal('Could not open workspace', esc(e.message)))
+
+function exportStats(tables) {
+  return download(
+    'CricCast-Stats.csv',
+    Object.entries(tables)
+      .map(([name, data]) =>
+        [
+          name,
+          ...data.map((r) =>
+            r
+              .map(
+                (x) =>
+                  '"' +
+                  String(x)
+                    .replace(/^[=+@-]/, "'$&")
+                    .replaceAll('"', '""') +
+                  '"',
+              )
+              .join(','),
+          ),
+        ].join('\r\n'),
+      )
+      .join('\r\n\r\n'),
+    'text/csv',
+  )
+}

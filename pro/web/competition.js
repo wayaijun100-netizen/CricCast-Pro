@@ -11,7 +11,19 @@ const Competition = (({ calc, rate, newInnings }) => {
     if (kind === 'teams' && remove) {
       if (state.matches.some((m) => m.teams.includes(index)))
         throw Error('This team has linked matches. Archive it to keep the scorecards.')
-      for (const match of state.matches) match.teams = match.teams.map((id) => (id > index ? id - 1 : id))
+      const shift = (id) => (id > index ? id - 1 : id)
+      if (state.cups?.some((c) => c.draw.flat().includes(index)))
+        throw Error('Remove this registration in Tournaments first.')
+      for (const c of state.cups || []) {
+        c.draw = c.draw.map((g) => g.map(shift))
+        c.withdrawn = c.withdrawn.map(shift)
+        if (c.finished) c.champion = shift(c.champion)
+        for (const r of c.rounds) r.byes = r.byes.map(shift)
+      }
+      for (const match of state.matches) {
+        match.teams = match.teams.map(shift)
+        if (match.decision) match.decision.winner = shift(match.decision.winner)
+      }
     }
     if (kind === 'matches' && operation !== 'restore') {
       if (index === state.active) {
@@ -136,15 +148,16 @@ const Competition = (({ calc, rate, newInnings }) => {
         })
       return players.get(key)
     }
-    const entries = state.matches.filter((m) => m.title === title && !m.super)
+    const cup = state.cups?.find((c) => c.title === title)
+    const entries = state.matches.filter((m) => (cup ? m.cupId === cup.id : m.title === title) && !m.super)
     entries.sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0))
     for (const m of entries) {
       const inn = m.innings.map((i) => calc(m, i, state.teams)),
         s = inn.at(-1),
-        finished = s.target && s.done
+        finished = !!m.decision || (s.target && s.done)
       const started = finished || inn.some((i) => i.trail.length)
       const pool = poolOf(m),
-        knockout = rounds.slice(2).includes(m.round)
+        knockout = m.ko || rounds.slice(2).includes(m.round)
       if (!knockout && !pools.has(pool)) pools.set(pool, new Map())
       const board = knockout ? null : pools.get(pool)
       const sides = m.teams.map((id) => club(clubs, id))
@@ -153,9 +166,12 @@ const Competition = (({ calc, rate, newInnings }) => {
         if (!m.archived) upcoming.push([m.stage, sides.map((t) => t.name).join(' vs '), m.venue])
         continue
       }
-      for (const id of m.teams) state.teams[id].players.forEach((p, j) => player(id, j).apps++)
+      const hasPlay = inn.some((i) => i.trail.length)
+      if (hasPlay || !m.decision)
+        for (const id of m.teams) state.teams[id].players.forEach((p, j) => player(id, j).apps++)
       let win =
         finished && s.need !== 1 ? m.teams[s.need ? 1 - m.innings.at(-1).bat : m.innings.at(-1).bat] : null
+      if (m.decision) win = m.decision.winner
       if (finished) {
         played.push({ m, win })
         for (const id of m.teams)
@@ -163,12 +179,12 @@ const Competition = (({ calc, rate, newInnings }) => {
             const t = club(map, id)
             t.p++
             if (win === null) {
-              t.pts++
+              t.pts += cup?.tie ?? 1
               t.ties++
-              t.form.push('T')
+              t.form.push(m.decision?.reason === 'Abandoned' ? 'N' : 'T')
             } else if (id === win) {
               t.w++
-              t.pts += 2
+              t.pts += cup?.points ?? 2
               t.form.push('W')
             } else {
               t.l++
@@ -176,17 +192,25 @@ const Competition = (({ calc, rate, newInnings }) => {
             }
           }
       }
+      if (m.decision && !hasPlay) {
+        results.push([
+          m.stage,
+          ...sides.map((t) => t.name),
+          win === null ? m.decision.reason : state.teams[win].code + ' · ' + m.decision.reason,
+        ])
+        continue
+      }
       results.push([
         m.stage,
         ...[0, 1].map((k) => (inn[k] ? inn[k].bat.code + ' ' + inn[k].score + ' (' + inn[k].ov + ')' : '—')),
-        finished ? (win === null ? 'Tie' : state.teams[win].code + ' won') : 'Live',
+        finished ? (win === null ? m.decision?.reason || 'Tie' : state.teams[win].code + ' won') : 'Live',
       ])
       inn.forEach((f, k) => {
         let a = m.teams[m.innings[k].bat],
           b = m.teams[1 - m.innings[k].bat]
         club(clubs, a).r += f.r
         club(clubs, b).wk += f.w
-        if (finished && board) {
+        if (finished && board && (!m.decision || m.decision.reason === 'Tie-break')) {
           let u = club(board, a),
             v = club(board, b),
             length = f.w >= f.maxWickets ? m.overs : f.l / m.bpo
@@ -231,7 +255,7 @@ const Competition = (({ calc, rate, newInnings }) => {
         pool,
         list,
         rows: [
-          ['Team', 'P', 'W', 'L', 'T', 'NRR', 'Pts'],
+          ['Team', 'P', 'W', 'L', cup ? 'T/NR' : 'T', 'NRR', 'Pts'],
           ...list.map((t) => [t.name, t.p, t.w, t.l, t.ties, t.nrr.toFixed(3), t.pts]),
         ],
       }

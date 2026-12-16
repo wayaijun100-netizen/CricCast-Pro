@@ -230,3 +230,150 @@ test('Old matches default to League and fielding is counted when available', () 
   m.innings[0].balls.find((b) => b.out === 'Caught').fielder = 0
   assert.equal(report(d, m.title).players.get('1:0').catch, 1)
 })
+
+const Cups = require('./web/cups')
+function managed(type = 'groups', n = 8, groups = 2, qualify = 2) {
+  const d = cup(n + 1),
+    c = {
+      id: 'T1',
+      title: 'Cup',
+      venue: 'Ground',
+      type,
+      capacity: n,
+      qualify,
+      draw: Array.from({ length: type === 'groups' ? groups : 1 }, () => []),
+      withdrawn: [],
+      rounds: [],
+      points: 3,
+      tie: 1,
+      overs: 1,
+      bpo: 6,
+      limit: 1,
+      pp: 0,
+      wide: 1,
+      nb: 1,
+      free: true,
+    }
+  d.cups = [c]
+  for (let j = 0; j < n; j++) Cups.addTeam(d, c, j, j % c.draw.length)
+  return { c, d }
+}
+test('Cloned rosters, mixed groups and incremental scheduling preserve identities', () => {
+  const { d, c } = managed()
+  const old = d.teams[0].players[0].name
+  d.teams[c.draw[0][0]].players[0].name = 'Captain'
+  assert.equal(d.teams[0].players[0].name, old)
+  Cups.mix(c, () => 0.47)
+  assert.deepEqual(
+    c.draw.map((g) => g.length),
+    [4, 4],
+  )
+  assert.equal(new Set(c.draw.flat()).size, 8)
+  d.matches.push(...Cups.schedule(d, c))
+  assert.equal(d.matches.length, 12)
+  assert.equal(Cups.schedule(d, c).length, 0)
+  c.capacity++
+  Cups.addTeam(d, c, 8, 0)
+  assert.equal(Cups.schedule(d, c).length, 4)
+  assert.throws(() => Cups.proposal(d, c), /remaining/)
+})
+test('Groups carry runs into the final without altering group standings', () => {
+  const { d, c } = managed()
+  d.matches.push(...Cups.schedule(d, c))
+  d.matches.forEach((m) => play(m))
+  const before = report(d, c.title),
+    p = Cups.proposal(d, c)
+  assert.equal(p.name, 'Semifinal')
+  assert.deepEqual(p.pairs, [
+    [before.standings[0].list[0].id, before.standings[1].list[1].id],
+    [before.standings[1].list[0].id, before.standings[0].list[1].id],
+  ])
+  Cups.approve(d, c, p)
+  d.matches.slice(-2).forEach((m) => play(m))
+  const final = Cups.proposal(d, c)
+  assert.equal(final.name, 'Final')
+  Cups.approve(d, c, final)
+  play(d.matches.at(-1), 6, 1)
+  assert.equal(Cups.proposal(d, c).champion, final.pairs[0][0])
+  const r = report(d, c.title)
+  assert.equal(r.played.length, 15)
+  assert.deepEqual(r.standings, before.standings)
+  assert.equal(r.players.get(final.pairs[0][0] + ':0').apps, 5)
+  assert.ok(Cups.awards(r)['Most runs'])
+})
+test('Straight knockout and byes yield one champion and n-1 games', () => {
+  for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 16, 25, 32, 45, 64]) {
+    const { d, c } = managed('knockout', n)
+    for (let k = 0; k < 7; k++) {
+      const p = Cups.proposal(d, c)
+      if (p.champion != null) {
+        assert.equal(p.champion, d.matches.at(-1).teams[0])
+        break
+      }
+      Cups.approve(d, c, p)
+      for (let m of d.matches.filter((m) => m.pending)) play(m)
+    }
+    assert.equal(d.matches.length, n - 1)
+  }
+})
+test('Walkovers, abandoned games, withdrawal, and index shifts preserve official outcomes', () => {
+  const { d, c } = managed('single', 4)
+  d.matches.push(...Cups.schedule(d, c))
+  const id = c.draw[0][0]
+  for (const m of d.matches)
+    m.decision = m.teams.includes(id)
+      ? { winner: id, reason: 'Walkover' }
+      : { winner: null, reason: 'Abandoned' }
+  const r = report(d, c.title)
+  assert.equal(r.players.size, 0)
+  assert.equal(r.standings[0].list[0].pts, 9)
+  assert.equal(r.standings[0].list[1].pts, 2)
+  assert.equal(r.standings[0].list[0].nrr, 0)
+  assert.equal(Cups.proposal(d, c).champion, id)
+  c.withdrawn.push(id)
+  assert.ok(Cups.proposal(d, c).ties)
+  alter(d, 'teams', 0, 'delete')
+  assert.equal(c.withdrawn[0], id - 1)
+  assert.equal(report(d, c.title).standings[0].list[0].pts, 9)
+})
+test('Qualifier 2 uses the loser of qualifier 1 and winner of eliminator', () => {
+  const { d, c } = managed('playoffs', 5)
+  d.matches.push(...Cups.schedule(d, c))
+  d.matches.forEach((m) => play(m))
+  let p = Cups.proposal(d, c)
+  const [[a, b], [x]] = p.pairs
+  Cups.approve(d, c, p)
+  d.matches.slice(-2).forEach((m) => play(m))
+  p = Cups.proposal(d, c)
+  assert.deepEqual(p.pairs, [[b, x]])
+  Cups.approve(d, c, p)
+  play(d.matches.at(-1), 1, 4)
+  p = Cups.proposal(d, c)
+  assert.equal(p.name, 'Final')
+  assert.deepEqual(p.pairs, [[a, x]])
+})
+test('Double league reverses the fixture and requires all results', () => {
+  const { d, c } = managed('double', 5)
+  d.matches.push(...Cups.schedule(d, c))
+  assert.equal(d.matches.length, 20)
+  assert.equal(new Set(d.matches.map((m) => m.teams.join(','))).size, 20)
+  assert.equal(Cups.schedule(d, c).length, 0)
+  assert.throws(() => Cups.proposal(d, c))
+  d.matches.forEach((m) => play(m))
+  assert.ok(Cups.proposal(d, c).ties)
+})
+test('Manual league and direct semifinals handle tied knockout rulings', () => {
+  const { d, c } = managed('manual', 4)
+  for (let pair of [c.draw[0].slice(0, 2), c.draw[0].slice(2)])
+    d.matches.push(Cups.fixture(c, pair, 'League', 'Match'))
+  d.matches.forEach((m) => play(m))
+  assert.equal(Cups.proposal(d, c).name, 'Final')
+  const { d: knockout, c: semi } = managed('semi', 4)
+  Cups.approve(knockout, semi, Cups.proposal(knockout, semi))
+  const [a, b] = knockout.matches
+  play(a, 4, 4)
+  play(b)
+  assert.throws(() => Cups.proposal(knockout, semi), /winner/)
+  a.decision = { winner: a.teams[1], reason: 'Tie-break' }
+  assert.deepEqual(Cups.proposal(knockout, semi).pairs, [[a.teams[1], b.teams[0]]])
+})

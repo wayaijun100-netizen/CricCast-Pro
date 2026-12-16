@@ -15,6 +15,8 @@ exports.start = async function (dir, port = 5050) {
   const legacy = file + '.before-1.1'
   if (state && !state.schemaVersion && !fs.existsSync(legacy))
     fs.copyFileSync(file, legacy, fs.constants.COPYFILE_EXCL)
+  if (state && (state.schemaVersion || 1) < 3 && !fs.existsSync(file + '.before-2.0'))
+    fs.copyFileSync(file, file + '.before-2.0', fs.constants.COPYFILE_EXCL)
   const peers = new Set(),
     token = crypto.randomUUID()
   const send = (r, o) => r.end(JSON.stringify(o))
@@ -58,7 +60,7 @@ exports.start = async function (dir, port = 5050) {
       if (
         /^\/media\/[a-f0-9]{64}$/.test(p) ||
         (/^[a-z0-9-]+\.(png|woff2|js|css|html)$/.test(fn) &&
-          (!['index.html', 'app.js', 'ui.css'].includes(fn) || admin))
+          (!['index.html', 'app.js', 'hub.js', 'hub.css', 'ui.css'].includes(fn) || admin))
       ) {
         let f = p.startsWith('/media/') ? path.join(dir, fn) : path.join(__dirname, 'web', fn)
         if (!fs.existsSync(f)) {
