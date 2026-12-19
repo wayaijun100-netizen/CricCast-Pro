@@ -60,7 +60,7 @@ exports.start = async function (dir, port = 5050) {
       if (
         /^\/media\/[a-f0-9]{64}$/.test(p) ||
         (/^[a-z0-9-]+\.(png|woff2|js|css|html)$/.test(fn) &&
-          (!['index.html', 'app.js', 'hub.js', 'hub.css', 'ui.css'].includes(fn) || admin))
+          (!['index.html', 'app.js', 'padne.js', 'hub.js', 'hub.css', 'ui.css'].includes(fn) || admin))
       ) {
         let f = p.startsWith('/media/') ? path.join(dir, fn) : path.join(__dirname, 'web', fn)
         if (!fs.existsSync(f)) {

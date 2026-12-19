@@ -21,7 +21,15 @@ function hub() {
       titles(
         'Tournaments',
         'Manage the draw, fixtures and broadcast through the final.',
-        btn('cupNew', 'New tournament', 'plus', 'primary'),
+        row(
+          btn(
+            'cupPadne',
+            D.cups.some((x) => x.id === 'padne-2332674') ? 'Open Padne Cup' : 'Add Padne Cup',
+            'trophy',
+            'primary',
+          ),
+          btn('cupNew', 'New tournament', 'plus'),
+        ),
       ) +
       `<div class=tabs>${btn('cupList', 'Current · ' + D.cups.filter((x) => !x.archived).length, '', cupArchive ? '' : 'active')}${btn('cupList:archive', 'Archived · ' + D.cups.filter((x) => x.archived).length, '', cupArchive ? 'active' : '')}</div>` +
       (list.length
@@ -170,7 +178,10 @@ function cupFixtures(c, r) {
     : ''
   return panel(
     'Fixtures · ' + list.length,
-    settings +
+    (c.id === 'padne-2332674'
+      ? '<p>Padne, Kannur · Tennis ball · 6 overs · Manual scoring. Verify playing squads and local rules before starting. Universal Padne has only two published names. Match 1 already began on CricHeroes. No live scores are imported.</p>'
+      : '') +
+      settings +
       (list.map((m) => fixtureLine(c, r, m)).join('') || '<p>Register teams, then create your fixtures.</p>'),
     row(cupGeneration(c), Cups.canSchedule(c) ? btn('cupAdvance', 'Review progression', 'trophy') : ''),
   )
@@ -502,6 +513,15 @@ async function hubAction(id) {
   const [action, arg, section] = id.split(':'),
     j = +arg,
     c = getCup()
+  if (action === 'cupPadne') {
+    const event = addPadne(D, Competition, Cups)
+    hubId = event.id
+    hubTab = 'Fixtures'
+    cupArchive = !!event.archived
+    cueIndex = 0
+    main.scrollTop = 0
+    return commit()
+  }
   if (action === 'cupNew') return cupForm()
   if (action === 'cupList') {
     hubId = null

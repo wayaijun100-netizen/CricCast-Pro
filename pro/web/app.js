@@ -1811,7 +1811,9 @@ async function submit(f) {
       )
         throw Error('A team already belongs to a different group in this tournament.')
       let m = {
-        ...(old?.cupId ? { cupId: old.cupId, ko: old.ko, slot: old.slot, when: old.when } : {}),
+        ...(old?.cupId
+          ? { cupId: old.cupId, sourceId: old.sourceId, ko: old.ko, slot: old.slot, when: old.when }
+          : {}),
         round: x.round,
         pool,
         startedAt: edit ? M.startedAt : Date.now(),

@@ -1,3 +1,13 @@
+# Star of Padne tournament edition
+
+Open **Tournaments → Add Padne Cup** to add this event once. **Open Padne Cup** returns to the saved copy. Your existing matches and team library stay in place.
+
+[Published tournament](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches) · [Fixtures](docs/padne/Padne-Fixtures.csv) · [Player names](docs/padne/Padne-Rosters.csv)
+
+The snapshot covers five six-over league matches and 55 listed players across seven teams. Start any fixture manually. Match 1 had begun when collected. SPU won the toss and fielded. No score or start time is imported. Check the live scorecard before broadcasting. You can use Official result after a game ends.
+
+Verify local playing conditions and qualification rules in Settings. The custom league uses editable defaults of two points for a win, one for a tie, two qualifiers, no automatic powerplay or bowler limit, and six balls per over. Team codes and colours are local presentation choices. Use **Teams → Squad → Player names** to verify the playing side before scoring. Universal Padne had two published names, so nine open slots are provided. Registered lists may differ from actual playing sides.
+
 # CricCast Pro 2.0
 
 Score a cricket match on one PC and send animated, transparent overlays to a second PC running vMix Pro.

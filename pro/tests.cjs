@@ -561,3 +561,25 @@ test('Empty ground is supported in generated and edited schedules', () => {
   assert.equal(m.stage, stage)
   assert.equal(m.venue, '')
 })
+
+test('Padne import keeps the current match and adds the five published fixtures once, without start times', () => {
+  const { addPadne, padneEvent } = require('./web/padne')
+  const d = example()
+  d.cups = []
+  const original = structuredClone(d.matches[d.active])
+  const cup = addPadne(d, require('./web/competition'), Cups)
+  assert.equal(addPadne(d, require('./web/competition'), Cups), cup)
+  assert.equal(cup.draw[0].length, 7)
+  assert.equal(padneEvent.teams.flatMap((t) => t.players).length, 55)
+  assert.deepEqual(d.matches[d.active], original)
+  const games = report(d, cup.title).entries
+  assert.equal(games.length, 5)
+  assert.ok(games.every((m) => m.pending && m.overs === 6 && !m.when))
+  assert.deepEqual(
+    games[0].teams.map((i) => d.teams[i].name),
+    ['ELEVEN STAR PADNE', 'SPU PAYYANUR'],
+  )
+  assert.equal(games[0].toss, 1)
+  assert.equal(games[0].choice, 'Bowl')
+  assert.equal(games[4].sourceId, 29022962)
+})
