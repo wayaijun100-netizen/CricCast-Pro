@@ -124,8 +124,10 @@ function cupGeneration(c) {
   if (c.rounds.length || ['knockout', 'semi'].includes(c.type))
     return btn('cupAdvance', 'Review next round', 'trophy', 'primary')
   return (
-    (c.type === 'manual' ? '' : btn('cupGenerate', 'Generate fixtures', 'calendar-days', 'primary')) +
-    btn('cupManual', 'Add fixture', 'plus')
+    (c.type === 'manual' || c.customSchedule
+      ? ''
+      : btn('cupGenerate', 'Generate fixtures', 'calendar-days', 'primary')) +
+    btn('cupManual', 'Add fixture', 'plus', c.customSchedule || c.type === 'manual' ? 'primary' : '')
   )
 }
 const byDate = (a, b) => (a.when || 'z').localeCompare(b.when || 'z')
@@ -141,26 +143,32 @@ function fixtureLine(c, r, m, small = false) {
       : m.pending
         ? 'Scheduled'
         : 'In progress')
+  const editable = !small && Cups.canEdit(D, c, m)
   const tools = !c.archived && !c.finished && (!c.rounds.length || m.ko === c.rounds.length)
-  return `<div class="fixtureLine"><div><small>${esc(m.stage)} · ${esc(m.venue)} ${esc(m.when?.replace('T', ' '))}</small>
+  return `<div class="fixtureLine"><div><small>${esc(m.stage)} · ${m.pool && !m.stage.startsWith('Group ' + m.pool + ' ·') ? 'Group ' + esc(m.pool) + ' · ' : ''}${m.overs} ov · ${esc(m.venue)} ${esc(m.when?.replace('T', ' '))}</small>
  <div class=pair>${teamLine(m.teams[0])}<em>VS</em>${teamLine(m.teams[1])}</div>
  <p>${esc(result)} ${m.archived ? ' · Archived' : ''}${m.pending ? '' : ' · ' + m.innings.map((i) => calc(m, i, D.teams).score).join(' / ')}</p></div>
- <div class=push></div>${row(!small && tools ? btn('cupResult:' + j, m.decision ? 'Edit result' : 'Official result') : '', !small && m.pending && !m.decision ? btn('cupDate:' + j, '', 'calendar-days', '', 'Reschedule') : '', m.archived ? (c.archived ? '' : btn('restoreMatch:' + j, 'Restore')) : m.decision ? '' : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', done ? '' : 'primary'))}</div>`
+ <div class=push></div>${row(!small && tools ? btn('cupResult:' + j, m.decision ? 'Edit result' : 'Official result') : '', editable ? btn('cupEditGame:' + j, 'Edit', 'pencil', '', 'Edit fixture') : '', editable && !m.ko ? btn('cupRemoveGame:' + j, '', 'trash-2', 'danger', 'Delete fixture') : '', m.archived ? (c.archived ? '' : btn('restoreMatch:' + j, 'Restore')) : m.decision ? '' : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', done ? '' : 'primary'))}</div>`
 }
 function cupFixtures(c, r) {
   const list = r.entries
     .slice()
     .sort(byDate)
     .sort((a, b) => Number(r.played.some((x) => x.m === a)) - Number(r.played.some((x) => x.m === b)))
+  const custom = c.type === 'manual' || c.customSchedule
+  const settings = Cups.canSchedule(c)
+    ? row(
+        `<p>${custom ? 'Custom schedule · Only saved fixtures count.' : 'Round robin · All pairings required.'}</p>`,
+        '<div class=push></div>',
+        c.type === 'manual' ? '' : btn('cupMode', custom ? 'Use round robin' : 'Use custom schedule'),
+        list.some((m) => Cups.canEdit(D, c, m)) ? btn('cupClear', 'Clear unplayed', '', 'danger') : '',
+      )
+    : ''
   return panel(
     'Fixtures · ' + list.length,
-    list.map((m) => fixtureLine(c, r, m)).join('') || '<p>Add teams to start the schedule.</p>',
-    row(
-      cupGeneration(c),
-      !c.finished && !c.rounds.length && !['knockout', 'semi'].includes(c.type)
-        ? btn('cupAdvance', 'Review progression', 'trophy')
-        : '',
-    ),
+    settings +
+      (list.map((m) => fixtureLine(c, r, m)).join('') || '<p>Register teams, then create your fixtures.</p>'),
+    row(cupGeneration(c), Cups.canSchedule(c) ? btn('cupAdvance', 'Review progression', 'trophy') : ''),
   )
 }
 function cupStandings(c, r) {
@@ -328,7 +336,7 @@ function cueList(c, r) {
     'Upcoming matches',
     'Match results',
   ]) {
-    const rows = r.tables[k]
+    const rows = k === 'Upcoming matches' ? r.onAirSchedule : r.tables[k]
     add(k === 'Top batters' ? 'Most runs' : k === 'Top bowlers' ? 'Most wickets' : k, rows.slice(1), 'data', {
       head: rows[0],
     })
@@ -457,8 +465,11 @@ function advanceForm(c, r) {
       ),
     )
   }
-  const options = Cups.active(c).map((k) => [k, teamName(k)])
-  const select = (id, j) => (p.editable ? field('seed' + j, 'Slot ' + (j + 1), id, options) : teamLine(id))
+  const options = (p.editable ? Cups.active(c) : [...p.pairs.flat(), ...p.byes]).map((k) => [k, teamName(k)])
+  const select = (id, j) =>
+    p.editable || p.pairs.length > 1 || p.byes.length
+      ? field('seed' + j, 'Slot ' + (j + 1), id, options)
+      : teamLine(id)
   modal(
     'Confirm ' + p.name,
     form(
@@ -605,31 +616,29 @@ function hubAction(id) {
       hubTab = 'Fixtures'
       break
     }
-    case 'cupManual': {
-      const opts = Cups.active(c).map((i) => [i, teamName(i)])
-      if (opts.length < 2) return toast('Add at least two squads.')
-      return modal(
-        'Add fixture',
-        form(
-          'cupManual',
-          row(field('a', 'Team A', opts[0][0], opts), field('b', 'Team B', opts[1][0], opts)) +
-            field(
-              'stage',
-              'Fixture name',
-              'Match ' + (r.entries.length + 1),
-              'text',
-              'required maxlength=50',
-            ) +
-            dateFields(c),
-          'Add fixture',
-        ),
+    case 'cupManual':
+      return fixtureForm(c, r)
+    case 'cupEditGame':
+      return fixtureForm(c, r, j)
+    case 'cupMode':
+      if (!Cups.canSchedule(c) || c.type === 'manual') return
+      c.customSchedule = !c.customSchedule
+      break
+    case 'cupClear':
+    case 'cupRemoveGame': {
+      if (!Cups.canSchedule(c)) return
+      const games = r.entries.filter(
+        (game) => Cups.canEdit(D, c, game) && (action === 'cupClear' || game === m),
       )
+      if (!games.length) return
+      const target =
+        action === 'cupClear'
+          ? games.length + ' unplayed fixture(s) in ' + c.title
+          : m.stage + ' · ' + m.teams.map(teamName).join(' vs ')
+      if (!confirm('Delete ' + target + '? Live matches and results are kept. This cannot be undone.')) return
+      for (const game of games) Competition.alter(D, 'matches', D.matches.indexOf(game), 'delete')
+      break
     }
-    case 'cupDate':
-      return modal(
-        'Reschedule fixture',
-        form('cupDate', `<input type=hidden name=idx value=${j}>` + dateFields(m)),
-      )
     case 'cupResult': {
       const options = [
         ...(m.decision ? [['reset', 'Remove official ruling']] : []),
@@ -705,11 +714,83 @@ function hubAction(id) {
   }
   commit()
 }
-const dateFields = (m) =>
-  row(
-    field('venue', 'Venue', m.venue, 'text', 'required maxlength=65'),
-    field('when', 'Local start time', m.when || '', 'datetime-local'),
+function fixtureForm(c, r, index = -1, previous = null) {
+  const m = index === -1 ? null : D.matches[index]
+  if (index === -1 ? !Cups.canSchedule(c) : !Cups.canEdit(D, c, m))
+    throw Error('Only unplayed fixtures in the current stage can be edited.')
+  const grouped = !m?.ko && c.type === 'groups'
+  const active = Cups.active(c)
+  const groups = c.draw.map((g, j) => [j, 'Group ' + Cups.label(j), g.filter((id) => active.includes(id))])
+  const available = groups.filter(([, , ids]) => ids.length >= 2)
+  if (!m?.ko && !available.length) throw Error('Register two active teams in the same group first.')
+  const source = m || previous
+  const group = available.find(([, , ids]) => ids.includes(source?.teams[0])) || available[0]
+  const options = (ids) => ids.map((id) => [id, teamName(id)])
+  const ids = m?.ko ? m.teams : group[2]
+  const teams = m ? m.teams.filter((id) => ids.includes(id)) : []
+  const a = teams[0] ?? ids[0],
+    b = teams[1] ?? ids.find((id) => id !== a)
+  let n = r.entries.length + 1
+  while (r.entries.some((game) => game.stage === 'Match ' + n)) n++
+  const changed = m && !m.ko && teams.length < 2
+  modal(
+    m ? 'Edit fixture' : 'Add fixture',
+    form(
+      'cupFixture',
+      `<input type=hidden name=idx value="${index}">` +
+        (m?.ko
+          ? '<p>Bracket pairing confirmed. You can swap sides. To change opponents, roll back an entirely unplayed round in Bracket.</p>'
+          : '') +
+        (changed
+          ? '<p class=warn>A team has withdrawn. Check the replacement pairing before saving.</p>'
+          : '') +
+        row(
+          field('stage', 'Fixture name', m?.stage || 'Match ' + n, 'text', 'required maxlength=50'),
+          grouped
+            ? field(
+                'group',
+                'Group',
+                group[0],
+                available.map(([j, name]) => [j, name]),
+              )
+            : '',
+        ) +
+        row(
+          field('a', 'Team A', a, options(ids)),
+          '<button type=button id=swapSides title="Swap teams">' + ico('refresh-cw') + 'Swap</button>',
+          field('b', 'Team B', b, options(ids)),
+        ) +
+        row(
+          field('venue', 'Venue', source?.venue || c.venue, 'text', 'required maxlength=65'),
+          num('overs', 'Overs', source?.overs ?? c.overs, 1, 100),
+        ) +
+        field('when', 'Local start time (optional)', m?.when || '', 'datetime-local') +
+        (m
+          ? ''
+          : `<label class=check><input type=checkbox name=more ${previous ? 'checked' : ''}>Add another fixture after saving</label>`),
+      m ? 'Save changes' : 'Add fixture',
+    ),
   )
+  const f = $('#cupFixture').elements
+  if (grouped)
+    f.group.onchange = () => {
+      const list = groups[+f.group.value][2]
+      if (/^Group [A-Z] · Match [0-9]+$/.test(f.stage.value)) {
+        const prefix = groups[+f.group.value][1] + ' · Match '
+        let i = 1
+        while (r.entries.some((game) => game !== m && game.stage === prefix + i)) i++
+        f.stage.value = prefix + i
+      }
+      f.a.innerHTML = opt(options(list), list[0])
+      f.b.innerHTML = opt(options(list), list[1])
+    }
+  $('#swapSides').onclick = () => {
+    const first = f.a.value
+    f.a.value = f.b.value
+    f.b.value = first
+  }
+}
+
 function hubSubmit(f, x) {
   let c = getCup(),
     m = D.matches[+x.idx],
@@ -771,27 +852,16 @@ function hubSubmit(f, x) {
       c.sponsors =
         x.mode === 'all' ? null : new FormData(f).getAll('brand').map((i) => structuredClone(D.sponsors[+i]))
       break
-    case 'cupManual': {
-      const pool = (i) => c.draw.findIndex((g) => g.includes(i))
-      if (x.a === x.b || pool(+x.a) !== pool(+x.b))
-        throw Error('Select two different squads in the same group.')
-      if (!x.stage.trim() || x.stage.trim() === 'Super over') throw Error('Enter a unique fixture label.')
-      const group = c.type === 'groups'
-      m = Cups.fixture(
-        c,
-        [+x.a, +x.b],
-        group ? 'Group' : 'League',
-        x.stage.trim(),
-        group ? Cups.label(pool(+x.a)) : '',
-      )
-      if (!x.venue.trim()) throw Error('Enter the venue.')
-      D.matches.push(m)
-    }
-    // A manual fixture uses the same local schedule fields as a rescheduled one.
-    case 'cupDate':
-      if (!x.venue.trim()) throw Error('Enter the venue.')
-      Object.assign(m, { venue: x.venue.trim(), when: x.when })
+    case 'cupFixture': {
+      const game = Cups.saveFixture(D, c, +x.idx, x)
+      hubTab = 'Fixtures'
+      if (x.more && +x.idx === -1) {
+        dialog.close()
+        commit()
+        return fixtureForm(c, Competition.report(D, c.title), -1, game)
+      }
       break
+    }
     case 'cupResult':
       if (x.winner === 'reset') delete m.decision
       else {
@@ -809,7 +879,7 @@ function hubSubmit(f, x) {
       break
     case 'cupRound': {
       const p = Cups.proposal(D, c, r)
-      if (p.editable) {
+      if (p.editable || p.pairs.length > 1 || p.byes.length) {
         p.pairs = p.pairs.map((a, j) => a.map((_, k) => +x['seed' + (2 * j + k)]))
         p.byes = p.byes.map((_, j) => +x['seed' + (2 * p.pairs.length + j)])
       }

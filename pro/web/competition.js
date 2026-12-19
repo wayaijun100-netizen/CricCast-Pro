@@ -163,7 +163,12 @@ const Competition = (({ calc, rate, newInnings }) => {
       const sides = m.teams.map((id) => club(clubs, id))
       if (board) for (let id of m.teams) club(board, id)
       if (!started) {
-        if (!m.archived) upcoming.push([m.stage, sides.map((t) => t.name).join(' vs '), m.venue])
+        if (!m.archived)
+          upcoming.push({
+            when: m.when || '',
+            codes: m.teams.map((id) => state.teams[id].code).join(' vs '),
+            row: [m.stage, sides.map((t) => t.name).join(' vs '), m.venue],
+          })
         continue
       }
       const hasPlay = inn.some((i) => i.trail.length)
@@ -266,6 +271,8 @@ const Competition = (({ calc, rate, newInnings }) => {
     const field = all
       .filter((x) => x.catch + x.stump + x.runout)
       .sort((a, b) => b.catch + b.stump + b.runout - a.catch - a.stump - a.runout)
+    const timed = upcoming.some((x) => x.when)
+    upcoming.sort((a, b) => (a.when || 'z').localeCompare(b.when || 'z'))
     const tables = {
       'Team form': [
         ['Team', 'P', 'W', 'L', 'Runs', 'Wkts', 'Last 5'],
@@ -306,9 +313,23 @@ const Competition = (({ calc, rate, newInnings }) => {
         ...field.map((x) => [x.name, x.code, x.catch, x.stump, x.runout]),
       ],
       'Match results': [['Fixture', 'First innings', 'Chase', 'Result'], ...results.reverse()],
-      'Upcoming matches': [['Fixture', 'Teams', 'Venue'], ...upcoming],
+      'Upcoming matches': [
+        ['Fixture', 'Teams', 'Venue', ...(timed ? ['Local start'] : [])],
+        ...upcoming.map(({ row, when }) => (timed ? [...row, when.replace('T', ' ') || '—'] : row)),
+      ],
     }
-    return { standings, tables, players, played, entries }
+    // Keep the full names in exports. Use team codes to leave room for the time on air.
+    const schedule = tables['Upcoming matches']
+    const onAirSchedule = timed
+      ? [
+          schedule[0],
+          ...upcoming.map(({ codes }, j) => {
+            const [stage, , venue, time] = schedule[j + 1]
+            return [stage, codes, venue, time]
+          }),
+        ]
+      : schedule
+    return { standings, tables, players, played, entries, onAirSchedule }
   }
   function nextRound(summary, count) {
     const groups = summary.standings.filter((g) => g.pool)

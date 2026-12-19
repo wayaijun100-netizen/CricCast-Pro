@@ -16,6 +16,16 @@ Score a cricket match on one PC and send animated, transparent overlays to a sec
 
 Other formats include straight knockout with byes, direct semifinals, single and double leagues, a league with qualifier and eliminator playoffs, and manual league fixtures followed by knockouts. A league-only event crowns its top-ranked team. A tie on points and NRR requires an operator decision. Previously saved groups remain accessible in Matches and Stats.
 
+## Custom tournament fixtures
+
+Open **Tournaments → your tournament → Fixtures**.
+
+- Choose **Use custom schedule** to play a shorter group or league schedule. Existing games stay in place. Switching back restores the full round-robin requirement.
+- Select **Add fixture** to choose opponents from the same group. Tick **Add another fixture after saving** to enter several games in sequence.
+- Use **Edit** to change teams, swap sides, rename a fixture or change its venue, overs and local start time. Upcoming matches are shown in time order on the broadcast graphic and in the CSV. Timed schedules use team codes on air and full team names in the CSV.
+- Remove an individual scheduled group or league game or use **Clear unplayed**. Both ask for confirmation. Live games and recorded results are protected by these controls.
+- In a shortened group or league tournament, give every active team a match and settle each result before **Review progression**. You can adjust knockout seeds and byes before approval. To redraw a completely unplayed round, use **Bracket → Roll back pending round**.
+
 ![Tournament desk](docs/Tournament.png)
 
 ## Animation and performance

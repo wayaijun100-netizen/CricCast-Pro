@@ -54,6 +54,64 @@ const Cups = ((competition, innings) => {
       innings: [innings()],
     }
   }
+  const canSchedule = (c) =>
+    !c.archived && !c.finished && !c.rounds.length && !['knockout', 'semi'].includes(c.type)
+  function canEdit(d, c, m) {
+    return !!(
+      m &&
+      m.cupId === c.id &&
+      !c.archived &&
+      !c.finished &&
+      !m.archived &&
+      m.pending &&
+      !m.startedAt &&
+      !m.super &&
+      !m.decision &&
+      d.matches[d.active] !== m &&
+      m.innings.length === 1 &&
+      !m.innings[0].balls.length &&
+      !m.innings[0].closed &&
+      (m.ko ? m.ko === c.rounds.length : canSchedule(c))
+    )
+  }
+  function saveFixture(d, c, index, input) {
+    const add = index === -1
+    const m = d.matches[index]
+    if (add ? !canSchedule(c) : !Number.isInteger(index) || !canEdit(d, c, m))
+      throw Error('Only unplayed fixtures in the current stage can be edited.')
+    const teams = [input.a, input.b].map((id) => (id === '' || id == null ? NaN : Number(id)))
+    const stage = input.stage.trim(),
+      venue = input.venue.trim(),
+      overs = Number(input.overs)
+    const when = input.when || ''
+    if (!stage || stage.length > 50 || stage.toLowerCase() === 'super over')
+      throw Error('Enter a fixture name up to 50 characters. Super over is reserved.')
+    if (!venue || venue.length > 65) throw Error('Enter a venue up to 65 characters.')
+    if (!Number.isInteger(overs) || overs < 1 || overs > 100) throw Error('Use 1 to 100 overs.')
+    if (
+      when &&
+      (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(when) ||
+        !Number.isFinite(Date.parse(when + 'Z')) ||
+        new Date(when + 'Z').toISOString().slice(0, 16) !== when)
+    )
+      throw Error('Enter a valid local start time.')
+    if (teams[0] === teams[1]) throw Error('Select two different teams.')
+    const group = c.draw.findIndex((g) => teams.every((k) => g.includes(k)))
+    let current = m
+    if (m?.ko) {
+      if (!teams.every((k) => m.teams.includes(k))) throw Error('This pairing is locked by the bracket.')
+    } else {
+      if (group < 0 || !teams.every((k) => active(c).includes(k)))
+        throw Error('Choose two active squads from the same group.')
+      const pool = c.type === 'groups' ? label(group) : ''
+      if (add) current = fixture(c, teams, pool ? 'Group' : 'League', stage, pool)
+      current.pool = pool
+    }
+    Object.assign(current, { teams, stage, venue, when, overs, pp: Math.min(current.pp, overs) })
+    if (add) d.matches.push(current)
+    return current
+  }
+
   function schedule(d, c) {
     if (c.rounds.length || c.finished || !['groups', 'single', 'double', 'playoffs'].includes(c.type))
       throw Error('The league schedule is closed.')
@@ -75,21 +133,16 @@ const Cups = ((competition, innings) => {
       if (teams.length < 2) return
       const pool = c.type === 'groups' ? label(j) : ''
       const pairs = competition.fixtures({ teams: d.teams, matches: [] }, { ...c, teams, pool: label(j) })
-      let n = current.filter((m) => m.pool === pool).length
+      const prefix = (pool ? 'Group ' + pool : 'League') + ' · Match '
+      const used = new Set(current.map((m) => m.stage))
+      let n = 1
       for (let leg = 0; leg < (c.type === 'double' ? 2 : 1); leg++) {
         for (const p of pairs) {
           const [a, b] = p.teams
           if (current.filter((m) => m.teams.includes(a) && m.teams.includes(b)).length > leg) continue
           const round = pool ? 'Group' : 'League'
-          added.push(
-            fixture(
-              c,
-              leg ? [b, a] : [a, b],
-              round,
-              (pool ? 'Group ' + pool : 'League') + ' · Match ' + ++n,
-              pool,
-            ),
-          )
+          while (used.has(prefix + n)) n++
+          added.push(fixture(c, leg ? [b, a] : [a, b], round, prefix + n++, pool))
         }
       }
     })
@@ -118,8 +171,17 @@ const Cups = ((competition, innings) => {
     if (!n) {
       if (keys.length < 2) throw Error('Register at least two teams.')
       if (c.type === 'semi' && keys.length !== 4) throw Error('Direct semifinals require four teams.')
-      if (['groups', 'single', 'double', 'playoffs'].includes(c.type) && schedule(d, c).length)
-        throw Error('Generate and complete all outstanding league fixtures first.')
+      if (c.customSchedule && canSchedule(c)) {
+        const missing = keys.filter((id) => !r.entries.some((m) => m.teams.includes(id)))
+        if (missing.length)
+          throw Error(
+            'Add a fixture or withdraw teams without a game: ' +
+              missing.map((id) => d.teams[id].name).join(', '),
+          )
+        if (c.type === 'groups' && c.draw.some((g) => !g.some((k) => keys.includes(k))))
+          throw Error('Every group must have eligible teams.')
+      } else if (['groups', 'single', 'double', 'playoffs'].includes(c.type) && schedule(d, c).length)
+        throw Error('Generate the missing games or choose Use custom schedule in Fixtures.')
       if (['knockout', 'semi'].includes(c.type)) seeds = keys
       else {
         const groups = standings(c, r)
@@ -177,6 +239,12 @@ const Cups = ((competition, innings) => {
     const ids = [...p.byes, ...p.pairs.flat()]
     if (ids.some((k) => !active(c).includes(k)) || ids.length !== new Set(ids).size)
       throw Error('Each eligible team may appear only once in this round.')
+    if (!p.editable) {
+      const draw = proposal(d, c)
+      const eligible = [...draw.byes, ...draw.pairs.flat()]
+      if (ids.length !== eligible.length || ids.some((id) => !eligible.includes(id)))
+        throw Error('Use only the teams that reached this round.')
+    }
     const index = c.rounds.length + 1
     const matches = p.pairs.map((pair, j) => {
       const round = p.labels?.[j] || p.name
@@ -209,6 +277,9 @@ const Cups = ((competition, innings) => {
     mix,
     addTeam,
     fixture,
+    canSchedule,
+    canEdit,
+    saveFixture,
     schedule,
     standings,
     proposal,

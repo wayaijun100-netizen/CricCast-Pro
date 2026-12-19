@@ -192,7 +192,11 @@ let summary,
 function league() {
   const table =
     summary.standings.find((g) => g.pool === (poolView ?? Competition.poolOf(M))) || summary.standings[0]
-  return { 'Points table': table?.rows || [['Team', 'P', 'W', 'L', 'T', 'NRR', 'Pts']], ...summary.tables }
+  return {
+    'Points table': table?.rows || [['Team', 'P', 'W', 'L', 'T', 'NRR', 'Pts']],
+    ...summary.tables,
+    'Upcoming matches': summary.onAirSchedule,
+  }
 }
 function groupName(m) {
   return m.round === 'Group' ? 'Group ' + m.pool : m.round || 'League'

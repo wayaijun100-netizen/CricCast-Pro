@@ -377,3 +377,121 @@ test('Manual league and direct semifinals handle tied knockout rulings', () => {
   a.decision = { winner: a.teams[1], reason: 'Tie-break' }
   assert.deepEqual(Cups.proposal(knockout, semi).pairs, [[a.teams[1], b.teams[0]]])
 })
+
+const fixtureInput = ([a, b], overrides = {}) => ({
+  a,
+  b,
+  stage: 'Morning game',
+  venue: 'West Oval',
+  overs: '10',
+  when: '2027-01-12T09:30',
+  ...overrides,
+})
+test('Generated fixtures can change pool, opponents, venue and time without affecting other games', () => {
+  const { d, c } = managed()
+  d.matches.push(...Cups.schedule(d, c))
+  const other = structuredClone(d.matches.slice(1))
+  const pair = c.draw[1].slice(0, 2).reverse()
+  const game = Cups.saveFixture(d, c, 0, fixtureInput(pair))
+  assert.equal(game, d.matches[0])
+  assert.deepEqual(d.matches.slice(1), other)
+  assert.deepEqual(game.teams, pair)
+  assert.equal(game.pool, 'B')
+  assert.equal(game.overs, 10)
+  assert.equal(game.venue, 'West Oval')
+  Cups.saveFixture(d, c, 1, fixtureInput(c.draw[0], { when: '2027-01-12T08:30', stage: 'First game' }))
+  const table = report(d, c.title).tables['Upcoming matches']
+  assert.deepEqual(table[1].slice(-2), ['West Oval', '2027-01-12 08:30'])
+  assert.equal(table[2][0], 'Morning game')
+  const live = report(d, c.title).onAirSchedule
+  assert.equal(live[2][1], pair.map((id) => d.teams[id].code).join(' vs '))
+  assert.equal(table[2][1], pair.map((id) => d.teams[id].name).join(' vs '))
+  const all = [...d.matches, ...Cups.schedule(d, c)]
+  assert.equal(new Set(all.map((m) => m.stage)).size, all.length)
+})
+test('Invalid changes leave the schedule intact and live or settled games are locked', () => {
+  const { d, c } = managed()
+  const [a, b, third] = c.draw[0]
+  const input = fixtureInput([a, b])
+  const m = Cups.saveFixture(d, c, -1, input)
+  c.withdrawn.push(third)
+  const snapshot = structuredClone(d.matches)
+  for (const invalid of [
+    { b: a },
+    { b: third },
+    { b: c.draw[1][0] },
+    { b: 999 },
+    { stage: 'Super over' },
+    { venue: ' ' },
+    { overs: 0 },
+    { overs: 1.5 },
+    { when: '2027-02-30T12:00' },
+  ]) {
+    assert.throws(() => Cups.saveFixture(d, c, 0, { ...input, ...invalid }))
+    assert.throws(() => Cups.saveFixture(d, c, -1, { ...input, ...invalid }))
+  }
+  assert.deepEqual(d.matches, snapshot)
+  assert.throws(() => Cups.saveFixture(d, { ...c, id: 'other' }, 0, input))
+  for (const flag of [{ archived: true }, { finished: true }, { rounds: [{}] }]) {
+    assert.throws(() => Cups.saveFixture(d, { ...c, ...flag }, 0, input))
+    assert.throws(() => Cups.saveFixture(d, { ...c, ...flag }, -1, input))
+  }
+  d.active = 0
+  assert.throws(() => Cups.saveFixture(d, c, 0, input))
+  d.active = -1
+  for (const state of [
+    { archived: true },
+    { pending: false },
+    { startedAt: 1 },
+    { decision: { winner: a } },
+    { super: true },
+    { innings: [{ balls: [{ r: 4 }] }] },
+  ]) {
+    d.matches[0] = { ...m, ...state }
+    assert.throws(() => Cups.saveFixture(d, c, 0, input))
+  }
+})
+test('Custom groups progress with a shortened schedule after every active team has a result', () => {
+  const { d, c } = managed()
+  c.customSchedule = true
+  for (const g of c.draw)
+    for (const pair of [g.slice(0, 2), g.slice(2)]) play(Cups.saveFixture(d, c, -1, fixtureInput(pair)))
+  const last = d.matches.pop()
+  assert.throws(() => Cups.proposal(d, c), /without a game/)
+  d.matches.push(last)
+  assert.throws(() => Cups.proposal(d, { ...c, customSchedule: false }), /missing games/)
+  const p = Cups.proposal(d, c)
+  assert.equal(p.name, 'Semifinal')
+  Cups.approve(d, c, p)
+  assert.throws(() => Cups.saveFixture(d, c, -1, fixtureInput(c.draw[0])))
+  assert.throws(() => Cups.saveFixture(d, c, 4, fixtureInput([p.pairs[0][0], p.pairs[1][0]])), /bracket/)
+  const reversed = [...p.pairs[0]].reverse()
+  const semi = Cups.saveFixture(d, c, 4, fixtureInput(reversed))
+  assert.equal(semi.ko, 1)
+  assert.equal(semi.round, 'Semifinal')
+  assert.deepEqual(semi.teams, reversed)
+})
+test('Custom knockout seeding preserves byes and blocks re-entry of eliminated teams', () => {
+  const { d, c } = managed('knockout', 7)
+  const p = Cups.proposal(d, c)
+  ;[p.byes[0], p.pairs[0][0]] = [p.pairs[0][0], p.byes[0]]
+  Cups.approve(d, c, p)
+  d.matches.forEach((m) => play(m))
+  const next = Cups.proposal(d, c)
+  assert.ok(next.pairs.flat().includes(p.byes[0]))
+  next.pairs[0][0] = d.matches[0].teams[1]
+  assert.throws(() => Cups.approve(d, c, next), /reached/)
+})
+test('Custom leagues allow repeat opponents and single or double league champions', () => {
+  for (const type of ['single', 'double', 'playoffs', 'manual']) {
+    const { d, c } = managed(type, 4)
+    if (type !== 'manual') c.customSchedule = true
+    const g = c.draw[0]
+    for (const pair of [g.slice(0, 2), g.slice(2), g.slice(0, 2)])
+      play(Cups.saveFixture(d, c, -1, fixtureInput(pair)))
+    const p = Cups.proposal(d, c)
+    if (type === 'playoffs') assert.equal(p.name, 'Playoffs')
+    else if (type === 'manual') assert.equal(p.name, 'Final')
+    else assert.equal(p.champion, g[0])
+  }
+})
