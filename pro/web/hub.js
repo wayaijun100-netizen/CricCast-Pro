@@ -21,15 +21,7 @@ function hub() {
       titles(
         'Tournaments',
         'Manage the draw, fixtures and broadcast through the final.',
-        row(
-          btn(
-            'cupPadne',
-            D.cups.some((x) => x.id === 'padne-2332674') ? 'Open Padne Cup' : 'Add Padne Cup',
-            'trophy',
-            'primary',
-          ),
-          btn('cupNew', 'New tournament', 'plus'),
-        ),
+        btn('cupNew', 'New tournament', 'plus', 'primary'),
       ) +
       `<div class=tabs>${btn('cupList', 'Current · ' + D.cups.filter((x) => !x.archived).length, '', cupArchive ? '' : 'active')}${btn('cupList:archive', 'Archived · ' + D.cups.filter((x) => x.archived).length, '', cupArchive ? 'active' : '')}</div>` +
       (list.length
@@ -515,6 +507,8 @@ async function hubAction(id) {
     c = getCup()
   if (action === 'cupPadne') {
     const event = addPadne(D, Competition, Cups)
+    page = 'Tournaments'
+    preview = ''
     hubId = event.id
     hubTab = 'Fixtures'
     cupArchive = !!event.archived

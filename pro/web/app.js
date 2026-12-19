@@ -489,8 +489,16 @@ function navTo(p) {
   render()
 }
 function header() {
+  const padne = D.cups.find((c) => c.id === 'padne-2332674')
+  const padneButton = btn(
+    'cupPadne',
+    padne?.archived ? 'Padne Cup · Archived' : padne ? 'Padne Cup' : 'Add Padne Cup',
+    'trophy',
+    'primary',
+    'Open Padne Cup fixtures',
+  )
   $('#head').innerHTML =
-    `<div class="wordmark">${logo}<b>CricCast</b><em>PRO</em></div><div class="vline"></div>${btn('@Matches', esc(M?.title || 'Choose match') + ico('chevron-down', 16), 'trophy', 'matchTitle')}<div class=push></div><span id="server"></span>${go('Output', 'Outputs', 'monitor-up', 'outBtn')}<div class=vline></div>${go('Shortcuts', '', 'keyboard', 'plain')}${go('Settings', '', 'settings', 'plain')}`
+    `<div class="wordmark">${logo}<b>CricCast</b><em>PRO</em></div><div class="vline"></div>${padneButton}${btn('@Matches', esc(M?.title || 'Choose match') + ico('chevron-down', 16), 'trophy', 'matchTitle')}<div class=push></div><span id="server"></span>${go('Output', 'Outputs', 'monitor-up', 'outBtn')}<div class=vline></div>${go('Shortcuts', '', 'keyboard', 'plain')}${go('Settings', '', 'settings', 'plain')}`
   $('aside').innerHTML =
     Object.entries(nav)
       .slice(0, 10)
@@ -851,7 +859,7 @@ function shortcuts() {
 function settings() {
   let v = D.style
   return (
-    titles('Studio settings', 'CricCast Pro 2.0 • Local production workspace') +
+    titles('Studio settings', 'CricCast Pro 2.0.5 • Padne Cup edition') +
     `<div class=grid2>${panel(
       'Graphics automation',
       form(
@@ -2341,7 +2349,7 @@ async function prepareClose() {
 async function boot() {
   let a = await api('state')
   rev = a.rev
-  D = a.state || example()
+  D = a.state || { ...example(), teams: [], matches: [], active: -1, selected: [0, 0], bar: false }
   D.cups ??= []
   let viewState = D.resume
   delete D.resume
@@ -2352,8 +2360,16 @@ async function boot() {
     sessionStorage.removeItem(reloadKey)
   } catch {}
   await ping()
+  // Load this edition's schedule once. Keep a live desk, a draft or a saved event intact.
+  let setupError
+  try {
+    viewState = padneStart(D, viewState, Competition, Cups)
+  } catch (error) {
+    setupError = error.message
+  }
   restoreView(viewState)
   commit()
+  if (setupError) toast(setupError)
   try {
     await restoreDraft(viewState)
   } catch {

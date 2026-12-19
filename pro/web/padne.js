@@ -223,4 +223,11 @@ function addPadne(d, competition, cups) {
   d.cups.push(cup)
   return cup
 }
-if (typeof module !== 'undefined') module.exports = { padneEvent, addPadne }
+function padneStart(d, view, competition, cups) {
+  const known = d.cups.some((c) => c.id === 'padne-2332674')
+  const event = addPadne(d, competition, cups)
+  const active = d.matches[d.active]
+  if (event.archived || view?.editor || (active && !active.demo) || (known && view?.page)) return view
+  return { page: 'Tournaments', hubId: event.id, hubTab: 'Fixtures' }
+}
+if (typeof module !== 'undefined') module.exports = { padneEvent, addPadne, padneStart }

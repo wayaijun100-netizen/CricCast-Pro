@@ -583,3 +583,33 @@ test('Padne import keeps the current match and adds the five published fixtures 
   assert.equal(games[0].choice, 'Bowl')
   assert.equal(games[4].sourceId, 29022962)
 })
+
+test('Padne opens fixtures on an empty or practice desk and preserves edited schedules', () => {
+  const { padneStart } = require('./web/padne')
+  const d = example()
+  d.cups = []
+  const start = (view) => padneStart(d, view, require('./web/competition'), Cups)
+  const first = start({ page: 'Studio' })
+  assert.deepEqual(first, { page: 'Tournaments', hubId: 'padne-2332674', hubTab: 'Fixtures' })
+  d.matches[1].stage = 'Revised fixture'
+  const resume = { page: 'Teams', teamId: 1 }
+  assert.equal(start(resume), resume)
+  assert.equal(d.matches.length, 6)
+  assert.equal(d.matches[1].stage, 'Revised fixture')
+  d.cups[0].archived = true
+  assert.equal(start(null), null)
+  assert.equal(d.cups[0].archived, true)
+})
+test('Padne setup never replaces a saved draft or switches the active score', () => {
+  const { padneStart } = require('./web/padne')
+  for (const draft of [false, true]) {
+    const d = example()
+    d.cups = []
+    d.matches[0].demo = draft
+    const active = structuredClone(d.matches[0])
+    const view = draft ? { page: 'Matches', editor: 'newMatch' } : { page: 'Studio' }
+    assert.equal(padneStart(d, view, require('./web/competition'), Cups), view)
+    assert.deepEqual(d.matches[d.active], active)
+    assert.equal(d.cups.length, 1)
+  }
+})

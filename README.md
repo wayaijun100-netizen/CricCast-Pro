@@ -1,6 +1,6 @@
 # Star of Padne tournament edition
 
-Open **Tournaments → Add Padne Cup** to add this event once. **Open Padne Cup** returns to the saved copy. Your existing matches and team library stay in place.
+The Padne Cup edition loads the schedule automatically. On a fresh install it opens directly on Fixtures. Use the **Padne Cup** button in the top bar to return from any page. Saved drafts and active matches keep their place. Existing tournament edits and archived events are preserved.
 
 [Published tournament](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches) · [Fixtures](docs/padne/Padne-Fixtures.csv) · [Player names](docs/padne/Padne-Rosters.csv)
 
