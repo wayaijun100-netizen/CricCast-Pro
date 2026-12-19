@@ -37,6 +37,7 @@ const padneEvent = {
         'Shameem',
         'Shamseer-chinju',
         'Vishnu Prabha',
+        'Younus',
         'Yousuf V',
       ],
     },
@@ -230,4 +231,9 @@ function padneStart(d, view, competition, cups) {
   if (event.archived || view?.editor || (active && !active.demo) || (known && view?.page)) return view
   return { page: 'Tournaments', hubId: event.id, hubTab: 'Fixtures' }
 }
-if (typeof module !== 'undefined') module.exports = { padneEvent, addPadne, padneStart }
+function heroId(input) {
+  const value = String(input).trim()
+  if (/^\d{5,12}$/.test(value)) return value
+  return value.match(/^https:\/\/webticker\.cricheroes\.com\/modern-edge\/(\d{5,12})\/?(?:[?#].*)?$/i)?.[1]
+}
+if (typeof module !== 'undefined') module.exports = { padneEvent, addPadne, padneStart, heroId }

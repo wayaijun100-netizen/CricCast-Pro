@@ -14,6 +14,8 @@ function crest(t) {
  ${t.logo === 'shark' ? '<path fill="currentColor" d="M2 55Q18 32 35 30Q36 19 25 8Q48 12 53 29L78 21 67 35 73 47 55 42Q29 43 15 61L29 46Z"/><path fill="white" d="M16 51 37 41 24 54 55 48 38 61Z"/><path d="m23 36 12-3-5 5Z"/>' : t.logo === 'viper' ? '<path fill="currentColor" d="M0 14 40 23 80 14 64 35 60 48 47 60 54 37 40 43 26 37 33 60 20 48 16 35Z"/><path fill="white" d="m16 24 19 8-8 1zm48 0-19 8 8 1zM32 48l8 4 8-4-8 17z"/>' : `<text x="40" y="49" font-size="24" font-weight="900" text-anchor="middle" fill="currentColor">${esc(t.code.slice(0, 3))}</text>`}</svg>`
 }
 function portrait(p) {
+  if (location.pathname === '/padne-live' && /^\/padne-photo\/[a-f0-9]{64}$/.test(p.photo))
+    return `<img class="face" src="${esc(p.photo)}" alt="${esc(p.name.slice(0, 2))}">`
   if (safe(p.photo)) return img(p.photo, 'face')
   if (/^sample[0-3]$/.test(p.photo))
     return `<span class="face" style="background-image:url(/players.png);background-size:200%;background-position:${(+p.photo[6] % 2) * 100}% ${+p.photo[6] > 1 ? 100 : 0}%"></span>`
@@ -119,22 +121,24 @@ const family = {
 const group = (c) => Object.keys(family).find((k) => family[k].includes(c)) || 'Events'
 function scorebar(o) {
   const { s, m, style: v } = o
-  let line = s.free
-    ? 'FREE HIT'
-    : s.done
-      ? outcome(s) || 'End of innings'
-      : s.target
-        ? `Need ${s.need} off ${s.left}   •   RRR ${s.rrr}`
-        : `CRR  ${s.crr}   <i></i>   ${s.l < m.pp * m.bpo ? 'POWERPLAY' : 'VS  ' + esc(s.bowl.code)}`
+  let line = s.feedLine
+    ? esc(s.feedLine)
+    : s.free
+      ? 'FREE HIT'
+      : s.done
+        ? outcome(s) || 'End of innings'
+        : s.target
+          ? `Need ${s.need} off ${s.left}   •   RRR ${s.rrr}`
+          : `CRR  ${s.crr}   <i></i>   ${s.l < m.pp * m.bpo ? 'POWERPLAY' : 'VS  ' + esc(s.bowl.code)}`
   const lower = o.batterRows?.[1] === s.x
-  const marker = `<em class="${lower ? 'lower' : ''}">▶</em>`
+  const marker = s.noStrike ? '' : `<em class="${lower ? 'lower' : ''}">▶</em>`
   const person = (p, lead = '') =>
     `<div>${lead} <span>${esc(p.name)}</span><b>${p.r} <small>${p.b}</small></b></div>`
   return `<div class="bugbar ${o.mode === 'Compact' ? 'compact' : v.strip === 'Aligned' ? 'aligned' : ''}" style="bottom:${+v.bottom}%;transform:translateX(-50%) scale(${v.size / 100})">
  <div class="plate"><div class="texture"></div>${crest(s.bat)}<strong>${esc(s.bat.code)}</strong></div>
  <div class="runs"><strong>${s.score}</strong><span>${s.ov} <small>OV</small></span></div>
  <div class="batting">${person(lower ? s.u : s.p, marker)}${person(lower ? s.p : s.u)}</div>
- <div class="bowling"><div><span>${esc(s.q.name)}</span><b>${s.q.w}-${s.q.r} <small>${overs(s.q.b, m.bpo)}</small></b></div><div class="dots">${balls(s.over, m.bpo)}</div></div>
+ <div class="bowling"><div><span>${esc(s.q.name)}</span><b>${s.q.missing ? '' : `${s.q.w}-${s.q.r} <small>${overs(s.q.b, m.bpo)}</small>`}</b></div><div class="dots">${balls(s.over, m.bpo)}</div></div>
  <div class="scoreline">${line}</div></div>`
 }
 // Preserve the live score, strike marker, separators and existing delivery animations.
@@ -166,7 +170,11 @@ function playerCard(o) {
     t = s.bowl
     bowl = true
   }
-  if (c === 'Tournament player' || c === 'Player card' || c === 'Player of the match') {
+  if (o.external && c === 'Player card' && o.profile) {
+    p = o.profile.player
+    t = o.profile.teamId === s.bat.id ? s.bat : s.bowl
+    bowl = o.profile.bowl
+  } else if (c === 'Tournament player' || c === 'Player card' || c === 'Player of the match') {
     bowl = o.selected[0] !== o.bat
     t = bowl ? s.bowl : s.bat
     p = (bowl ? s.bowlers : s.batters)[o.selected[1]] || p
@@ -195,7 +203,7 @@ function playerCard(o) {
       ['Wkts', x?.w || 0],
     ]
   }
-  return `<div class="pcard" ><div class="texture"></div>${portrait(p)}<section> <label>${esc(t.name)} &nbsp; / &nbsp; ${esc(c === 'Tournament player' ? 'Tournament' : c === 'Player of the match' ? c : p.role)} &nbsp; #${esc(p.no)}</label><strong>${esc(p.name)}</strong><div class="figures">${stats.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div></section>${crest(t)}</div>`
+  return `<div class="pcard" ><div class="texture"></div>${portrait(p)}<section> <label>${esc(t.name)} &nbsp; / &nbsp; ${esc(c === 'Tournament player' ? 'Tournament' : c === 'Player of the match' ? c : p.role)} ${p.no == null ? '' : '&nbsp; #' + esc(p.no)}</label><strong>${esc(p.name)}</strong><div class="figures">${stats.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('')}</div></section>${crest(t)}</div>`
 }
 function board(o) {
   let { s, m, card: c, innings: ins } = o,
@@ -258,6 +266,7 @@ function board(o) {
     case 'Opposition XI': {
       let t = c === 'Playing XI' ? s.bat : s.bowl
       sub = t.name
+      if (o.external) title = t.squad ? 'Tournament squad' : 'Match lineup'
       content = `<div class="xi">${t.players.map((p) => `<div>${portrait(p)}${esc(p.name)} <small>${esc(p.role)}</small></div>`).join('')}</div>`
       break
     }
@@ -353,7 +362,7 @@ function board(o) {
         'Required rate': s.target ? s.rrr : 'First innings',
         'Projected score': Math.round(+s.crr * m.overs) + ' runs',
         'Last six': s.trail.slice(-6).join('  •  '),
-        'Match result': outcome(s) || 'In progress',
+        'Match result': o.result || outcome(s) || 'In progress',
         Champions: o.text,
         Venue: m.venue,
         'Lower third': o.text,

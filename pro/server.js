@@ -55,6 +55,27 @@ exports.start = async function (dir, port = 5050) {
         return
       }
       let fn = p.slice(1)
+      if (/^\/padne-photo\/[a-f0-9]{64}$/.test(p)) {
+        const image = await require('./padne-feed').getPortrait(p.split('/').pop())
+        if (!image) {
+          r.writeHead(404)
+          return r.end()
+        }
+        r.writeHead(200, { 'Content-Type': image.type, 'Cache-Control': 'private, max-age=3600' })
+        return r.end(image.bytes)
+      }
+      if (p === '/padne-data') {
+        r.setHeader('Content-Type', 'application/json')
+        return send(r, require('./padne-feed').feed(state))
+      }
+      if (fn === 'padne-live') {
+        fn = 'padne-live.html'
+        r.setHeader(
+          'Content-Security-Policy',
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+        )
+        r.setHeader('Referrer-Policy', 'no-referrer')
+      }
       if (routes.includes(fn)) fn = 'overlay.html'
       if (!fn && admin) fn = 'index.html'
       if (
@@ -86,6 +107,13 @@ exports.start = async function (dir, port = 5050) {
         return r.end()
       }
       r.setHeader('Content-Type', 'application/json')
+      if (p === '/padne-rosters')
+        return send(
+          r,
+          require('./padne-feed')
+            .rosters()
+            .map((t) => ({ name: t.name, players: t.players.map((p) => ({ name: p.name, id: p.id })) })),
+        )
       if (p === '/status')
         return send(r, {
           folder: dir,
@@ -94,7 +122,7 @@ exports.start = async function (dir, port = 5050) {
             .flat()
             .filter((n) => n.family === 'IPv4' && !n.internal)
             .map((n) => n.address + ':' + port),
-          routes,
+          routes: ['padne-live', ...routes],
         })
       if (p === '/state' && q.method === 'GET') return send(r, { state, rev })
       if (p === '/backup') {

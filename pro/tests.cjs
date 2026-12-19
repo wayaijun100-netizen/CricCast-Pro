@@ -570,7 +570,7 @@ test('Padne import keeps the current match and adds the five published fixtures 
   const cup = addPadne(d, require('./web/competition'), Cups)
   assert.equal(addPadne(d, require('./web/competition'), Cups), cup)
   assert.equal(cup.draw[0].length, 7)
-  assert.equal(padneEvent.teams.flatMap((t) => t.players).length, 55)
+  assert.equal(padneEvent.teams.flatMap((t) => t.players).length, 56)
   assert.deepEqual(d.matches[d.active], original)
   const games = report(d, cup.title).entries
   assert.equal(games.length, 5)
@@ -612,4 +612,120 @@ test('Padne setup never replaces a saved draft or switches the active score', ()
     assert.deepEqual(d.matches[d.active], active)
     assert.equal(d.cups.length, 1)
   }
+})
+
+const hero = require('./padne-feed')
+const pageFor = (obj) => {
+  const raw = '11:' + JSON.stringify(obj)
+  return [raw.slice(0, 23), raw.slice(23)]
+    .map((x) => 'self.__next_f.push([1,' + JSON.stringify(x) + '])')
+    .join('')
+}
+test('Padne link selection accepts a numeric ID or official ticker and follows only the matching scorecard', () => {
+  const { heroId } = require('./web/padne')
+  assert.equal(heroId(' https://webticker.cricheroes.com/modern-edge/29044167/?display=1 '), '29044167')
+  assert.equal(heroId('29044167'), '29044167')
+  for (const x of [
+    '123',
+    'https://webticker.cricheroes.com.example.com/modern-edge/29044167/',
+    'https://example.com/29044167',
+    '29044167/../',
+  ])
+    assert.equal(heroId(x), undefined)
+  const html = '<a href="/scorecard/29044167/a&amp;b/a-v-b/live">game</a>'
+  assert.equal(hero.pathFor(html, '29044167'), '/scorecard/29044167/a&b/a-v-b/scorecard')
+  assert.equal(hero.pathFor(html, '29044162'), undefined)
+})
+test('CricHeroes chase tracks innings, actual lineups, strike, bowling and boundaries, then clears active players at full time', () => {
+  const first = { inning: 1, total_run: 80, total_wicket: 2, overs_played: '5.0' }
+  const second = { inning: 2, total_run: 46, total_wicket: 4, overs_played: '3.2' }
+  const game = {
+    match_id: 29044167,
+    tournament_id: 2332674,
+    current_inning: 2,
+    status: 'live',
+    overs: 5,
+    team_b: { id: 9, name: 'First', innings: [first] },
+    team_a: { id: 11, name: 'Chasing', innings: [second] },
+    batsmen: {
+      sb: { player_id: 3, name: 'Bavith', inning: 2, runs: 7, balls: 3, '6s': 1 },
+      nsb: { player_id: 4, name: 'Midhun n', inning: 2, runs: 1, balls: 2 },
+    },
+    bowlers: { sb: { player_id: 8, name: 'Rashi', inning: 2, overs: 0.2, runs: 8 } },
+    recent_over: '1 W | 0wd 0wd 0 6 ',
+    match_summary: { target: '81', required_run: 35, required_ball: 10, rrr: '21.00' },
+    commentary: [{ ball_id: 5, inning: 2, run: 6, is_boundry: 1 }],
+  }
+  const cards = [
+    {
+      inning: first,
+      team_id: 9,
+      batting: [{ name: 'A (c)', player_id: 1 }],
+      to_be_bat: [{ name: 'B', player_id: 2 }],
+    },
+    { inning: second, team_id: 11, batting: [game.batsmen.sb, game.batsmen.nsb], bowling: [game.bowlers.sb] },
+  ]
+  const html = pageFor({ miniScorecard: { data: game }, scoreCardData: cards })
+  const g = hero.parse(html, '29044167')
+  assert.deepEqual(
+    [g.s.bat.name, g.s.score, g.s.ov, g.s.target, g.s.need, g.s.left, g.s.rrr],
+    ['Chasing', '46/4', '3.2', 81, 35, 10, '21.00'],
+  )
+  assert.deepEqual([g.s.p.name, g.s.u.name, g.s.q.b, g.event], ['Bavith', 'Midhun n', 2, 'Six'])
+  assert.deepEqual(g.s.over, ['Wd', 'Wd', '0', '6'])
+  assert.equal(g.s.bowl.players.length, 2)
+  assert.equal(g.profiles.find((x) => x.bowl).teamId, 9)
+  assert.throws(() => hero.parse(html, '29044168'))
+  assert.throws(() =>
+    hero.parse(pageFor({ miniScorecard: { data: { ...game, tournament_id: 1 } } }), '29044167'),
+  )
+  const end = hero.parse(
+    pageFor({
+      summaryData: {
+        data: {
+          ...game,
+          batsmen: null,
+          bowlers: null,
+          status: 'past',
+          match_summary: { summary: 'First won' },
+        },
+      },
+      scoreCardData: cards,
+    }),
+    '29044167',
+  )
+  assert.equal(end.result, 'First won')
+  assert.equal(end.s.noStrike, true)
+  assert.equal(end.s.p, null)
+})
+test('Published squads keep duplicate names with separate player IDs and ignore unknown photo hosts', () => {
+  const teams = hero.parseSquads(
+    pageFor({
+      teamResponse: {
+        data: [
+          {
+            team_id: 3,
+            team_name: 'A',
+            players: [
+              { player_id: 5, player_name: 'Jamshi', profile_photo: 'https://invalid.example/a.png' },
+              {
+                player_id: 6,
+                player_name: 'Jamshi',
+                profile_photo: 'https://media.cricheroes.in/user_profile/name.jpg',
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  )
+  assert.deepEqual(
+    teams[0].players.map((x) => x.id),
+    [5, 6],
+  )
+  assert.equal(teams[0].players[0].photo, '')
+  assert.ok(teams[0].players[1].photo)
+  const saved = require('./padne-squads.json')
+  assert.equal(saved.length, 7)
+  assert.equal(saved.flatMap((t) => t.players).length, 75)
 })

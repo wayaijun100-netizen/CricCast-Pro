@@ -1238,3 +1238,54 @@ dialog .pad {
 .fixtures {
   margin-top: 14px;
 }
+
+.heroDesk {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: var(--g);
+}
+.heroDesk .card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.heroDesk .card + .card {
+  margin-top: 0;
+}
+.heroDesk iframe {
+  color-scheme: light;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.heroDesk .row {
+  gap: 7px;
+}
+.heroDesk button {
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.heroDesk form {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.heroDesk .field {
+  flex: 1;
+  min-width: 0;
+}
+.heroDesk .formend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#heroStatus {
+  color: #e4defc;
+  font-weight: 650;
+}
+
+.heroDesk button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}

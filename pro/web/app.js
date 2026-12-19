@@ -498,7 +498,7 @@ function header() {
     'Open Padne Cup fixtures',
   )
   $('#head').innerHTML =
-    `<div class="wordmark">${logo}<b>CricCast</b><em>PRO</em></div><div class="vline"></div>${padneButton}${btn('@Matches', esc(M?.title || 'Choose match') + ico('chevron-down', 16), 'trophy', 'matchTitle')}<div class=push></div><span id="server"></span>${go('Output', 'Outputs', 'monitor-up', 'outBtn')}<div class=vline></div>${go('Shortcuts', '', 'keyboard', 'plain')}${go('Settings', '', 'settings', 'plain')}`
+    `<div class="wordmark">${logo}<b>CricCast</b><em>PRO</em></div><div class="vline"></div>${padneButton}${btn('@Matches', esc(M?.title || 'Choose match') + ico('chevron-down', 16), 'trophy', 'matchTitle')}<div class=push></div><span id="server"></span>${go('Output', 'CricHeroes', 'monitor-up', 'outBtn')}<div class=vline></div>${go('Shortcuts', '', 'keyboard', 'plain')}${go('Settings', '', 'settings', 'plain')}`
   $('aside').innerHTML =
     Object.entries(nav)
       .slice(0, 10)
@@ -814,24 +814,164 @@ function stats() {
       )}${panel('Player records · Tournament', table(reportTables()['Player records']))}${panel('Batting • ' + esc(S.bat.code), table([['Player', 'Runs', 'Balls', '4', '6', 'SR'], ...S.batters.map((p) => [p.name, p.r, p.b, p.f, p.s, rate(p.r, p.b, 100)])]))}${panel('Bowling • ' + esc(S.bowl.code), table([['Player', 'Ov', 'R', 'W', 'Econ'], ...S.bowlers.map((p) => [p.name, overs(p.b, M.bpo), p.r, p.w, rate(p.r, p.b, M.bpo)])]))}</div>`
   )
 }
+function heroPanel(ip) {
+  const h = D.hero || {}
+  const link = 'https://webticker.cricheroes.com/modern-edge/' + (h.id || '29044167') + '/'
+  return `<div class="heroDesk">${panel(
+    'Star of Padne  /  Program',
+    `<div class="screen"><iframe id="heroFrame" title="CricCast program" src="/padne-live"></iframe></div>
+    <p id="heroStatus">Checking match…</p><p id="heroDetails"></p>` +
+      row(
+        btn('hero:toggle', h.hidden ? 'Show score' : 'Hide output', h.hidden ? 'eye' : 'eye-off', 'primary'),
+        btn('hero:clear', 'Return to score', 'rotate-ccw'),
+        btn('hero:rosters', 'Squads', 'users'),
+      ),
+  )}
+  ${panel(
+    'CricHeroes  /  Match control',
+    form(
+      'hero',
+      field('source', 'Match ticker link or ID', link, 'text', 'required autocomplete="off"'),
+      'Connect match',
+    ) +
+      '<p>Paste the next Padne link here. Keep the same browser input in vMix.</p>' +
+      row(
+        ...[
+          'Player card',
+          'Striker',
+          'Non-striker',
+          'Bowler',
+          'Partnership',
+          'Match intro',
+          'Team comparison',
+          'Playing XI',
+          'Opposition XI',
+          'Batting card',
+          'Bowling card',
+          'Match result',
+        ].map((c) =>
+          btn('hero:' + c, { 'Playing XI': 'Batting lineup', 'Opposition XI': 'Fielding lineup' }[c] || c),
+        ),
+      ) +
+      '<p>Effects</p>' +
+      row(
+        ...['Four', 'Six', 'Wicket'].map((c) => btn('hero:' + c, c, 'zap')),
+        btn('hero:effects', 'Auto effects ' + (h.effects ? 'ON' : 'OFF'), 'bolt', h.effects ? 'primary' : ''),
+      ) +
+      '<p>Scores refresh from the published page and may lag play. Cards use your theme and timer.</p>',
+  )}
+  </div>
+  <div class="url"><b>vMix · 1920 × 1080</b><code>http://${esc(ip)}/padne-live</code>${btn('copy:0', 'Copy vMix URL', 'copy', 'primary')}</div>`
+}
+window.addEventListener('message', (e) => {
+  if (
+    e.origin !== location.origin ||
+    e.source !== $('#heroFrame')?.contentWindow ||
+    e.data?.source !== 'padne-live'
+  )
+    return
+  $('#heroStatus').textContent = e.data.message
+  $('#heroDetails').textContent = e.data.details || ''
+  for (const n of document.querySelectorAll('[data-a^="hero:"]')) {
+    const c = n.dataset.a.slice(5)
+    if (e.data.available?.[c] !== undefined) n.disabled = !e.data.available[c]
+  }
+})
+async function heroAction(k) {
+  if (k === 'Player card') {
+    const { game } = await api('padne-data')
+    if (!game?.profiles.length) return toast('Waiting for player figures.')
+    return modal(
+      'Match player · Choose a performance',
+      [game.s.bat, game.s.bowl]
+        .map(
+          (t) =>
+            '<h3>' +
+            esc(t.name) +
+            '</h3>' +
+            row(
+              ...game.profiles
+                .filter((x) => x.teamId === t.id)
+                .map((x) => {
+                  const p = x.player
+                  return btn(
+                    'hero:profile-' + x.key,
+                    esc(p.name) +
+                      ' · ' +
+                      (x.bowl ? p.w + '-' + p.r + ' (' + overs(p.b) + ' ov)' : p.r + ' (' + p.b + ' b)'),
+                  )
+                }),
+            ),
+        )
+        .join(''),
+    )
+  }
+  if (k === 'rosters') {
+    const teams = await api('padne-rosters')
+    return modal(
+      'Padne · Published squads',
+      teams
+        .map(
+          (t) =>
+            '<h3>' +
+            esc(t.name) +
+            ' · ' +
+            t.players.length +
+            '</h3><p>' +
+            t.players.map((p) => esc(p.name)).join('  ·  ') +
+            '</p>',
+        )
+        .join('') + btn('cancel', 'Close'),
+    )
+  }
+  const h = (D.hero ??= { id: '29044167' })
+  const at = Date.now()
+  if (k.startsWith('profile-')) {
+    h.profile = k.slice(8)
+    k = 'Player card'
+    dialog.close()
+  }
+  if (k === 'effects') h.effects = !h.effects
+  else {
+    Object.assign(h, { card: '', effect: null, until: 0, clear: at - 1 })
+    if (k === 'toggle') h.hidden = !h.hidden
+    else if (k !== 'clear') {
+      if (h.hidden) return toast('Show the output first.')
+      if (['Four', 'Six', 'Wicket'].includes(k)) h.effect = { name: k, at, end: at + D.style.duration * 1000 }
+      else {
+        h.card = k
+        h.until = D.style.cardTime ? at + D.style.cardTime * 1000 : 0
+      }
+    }
+  }
+  save()
+  if (k === 'effects' || k === 'toggle') {
+    const n = document.querySelector('[data-a="hero:' + k + '"]')
+    n.lastChild.textContent =
+      k === 'effects' ? 'Auto effects ' + (h.effects ? 'ON' : 'OFF') : h.hidden ? 'Show score' : 'Hide output'
+    if (k === 'effects') n.classList.toggle('primary', !!h.effects)
+  }
+}
+
 function outputs() {
   let ip = statusInfo.ips[tab] || location.host
   return (
     titles(
-      'Overlay outputs',
-      'Read-only web browser sources on your local network.',
+      'CricHeroes Live',
+      'Star of Padne  /  CricCast overlays  /  ' + D.style.theme,
       btn('refresh', 'Refresh', 'refresh-cw'),
     ) +
+    heroPanel(ip) +
     panel(
       'vMix Pro',
-      `<p>Connect both PCs to the same trusted Ethernet network. Allow CricCast Pro through Windows Firewall on private networks only. In vMix choose Add Input → Web Browser. Paste the Live URL, set 1920 × 1080 and activate the overlay channel.</p><p>Use the combined Live feed or individual layers. Connected browsers include test clients and do not confirm that a layer is on air. ${statusInfo.ips.length ? '' : 'No network adapter detected. This address only works locally.'}</p><div class="tabs">${statusInfo.ips.map((ip, j) => btn('ip:' + j, ip, 'network', j === tab ? 'active' : '')).join('')}</div>`,
+      `<p>Connect both PCs to the same trusted Ethernet network. Allow CricCast Pro through Windows Firewall on private networks only. In vMix choose Add Input → Web Browser. Paste the CricHeroes URL above for automatic scores or the Live URL below for manual scoring, set 1920 × 1080 and activate the overlay channel.</p><p>Use the combined Live feed or individual layers. Connected browsers include test clients and do not confirm that a layer is on air. ${statusInfo.ips.length ? '' : 'No network adapter detected. This address only works locally.'}</p><div class="tabs">${statusInfo.ips.map((ip, j) => btn('ip:' + j, ip, 'network', j === tab ? 'active' : '')).join('')}</div>`,
     ) +
     panel(
       'Browser sources',
       statusInfo.routes
         .map(
           (p, j) =>
-            `<div class="url"><b>${p === 'live' ? 'Live • combined' : p}</b><code>http://${esc(ip)}/${p}</code>${btn('copy:' + j, 'Copy URL', 'copy')}</div>`,
+            `<div class="url"><b>${p === 'live' ? 'Live • combined' : p === 'padne-live' ? 'CricHeroes' : p}</b><code>http://${esc(ip)}/${p}</code>${btn('copy:' + j, 'Copy URL', 'copy')}</div>`,
         )
         .join(''),
     )
@@ -859,7 +999,7 @@ function shortcuts() {
 function settings() {
   let v = D.style
   return (
-    titles('Studio settings', 'CricCast Pro 2.0.5 • Padne Cup edition') +
+    titles('Studio settings', 'CricCast Pro 2.0.6 • Padne CricHeroes edition') +
     `<div class=grid2>${panel(
       'Graphics automation',
       form(
@@ -1287,6 +1427,7 @@ async function act(id) {
   let [a, k] = id.split(':'),
     j = +k,
     t = D.teams[teamId]
+  if (a === 'hero' && !failed) return heroAction(k)
   if (a === 'reload') return location.reload()
   if (a === 'cancel') {
     armed = ''
@@ -1429,6 +1570,7 @@ async function act(id) {
       clearAll()
       break
     case 'panic':
+      D.hero = { ...D.hero, hidden: true, card: '', effect: null, clear: Date.now() }
       clearAll(true)
       break
     case 'auto':
@@ -1647,6 +1789,15 @@ async function submit(f) {
   let { name, role, code } = x
   if (f.id.startsWith('cup')) return hubSubmit(f, x)
   switch (f.id) {
+    case 'hero': {
+      const id = heroId(x.source)
+      if (!id) throw Error('Paste a CricHeroes modern-edge link or a numeric match ID for Star of Padne.')
+      D.hero = { id, effects: !!D.hero?.effects, hidden: !!D.hero?.hidden, clear: Date.now() }
+      save()
+      toast('Checking Padne match ' + id)
+      return
+    }
+
     case 'schedule': {
       x.title = x.title.trim() || Competition.newTitle(D, 'Tournament')
       x.pool = x.pool.trim() || 'A'
@@ -2125,6 +2276,18 @@ document.onkeydown = async (e) => {
   if (dialog.open || e.target.closest('input,textarea,select,[contenteditable]')) return
   let id = Object.keys(names).find((id) => k && key(id) === k)
   if (!id) return
+  if (page === 'Output') {
+    const c =
+      { clear: 'clear', bar: 'toggle', '!Player card': 'Player card' }[id] ||
+      (id.startsWith('!') ? id.slice(1) : '')
+    const n =
+      c && [...document.querySelectorAll('.heroDesk [data-a]')].find((b) => b.dataset.a === 'hero:' + c)
+    if (n) {
+      e.preventDefault()
+      if (!n.disabled) run('hero:' + c)
+      return
+    }
+  }
   if (
     page === 'Tournaments' &&
     getCup() &&

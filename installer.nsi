@@ -10,7 +10,7 @@ UninstallIcon "pro/app.ico"
 !define MUI_ICON "pro/app.ico"
 !define MUI_UNICON "pro/app.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "CricCast Pro 2.0.5 - Padne Cup"
+!define MUI_WELCOMEPAGE_TITLE "CricCast Pro 2.0.6 - Padne CricHeroes"
 !define MUI_WELCOMEPAGE_TEXT "Install the cricket scoring studio and LAN overlay server on the operator PC. Close any running copy first.$\r$\n$\r$\nOn the vMix PC, use the Web Browser input. No second installation is needed."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -26,7 +26,7 @@ Section "Studio"
  CreateShortcut "$SMPROGRAMS\CricCast Pro.lnk" "$INSTDIR\CricCast Pro.exe"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayName" "CricCast Pro"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayVersion" "2.0.5"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayVersion" "2.0.6"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "DisplayIcon" "$INSTDIR\CricCast Pro.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CricCastPro" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

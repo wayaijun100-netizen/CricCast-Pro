@@ -1,10 +1,25 @@
-# Star of Padne tournament edition
+# CricCast Pro 2.0.6 · Star of Padne
 
-The Padne Cup edition loads the schedule automatically. On a fresh install it opens directly on Fixtures. Use the **Padne Cup** button in the top bar to return from any page. Saved drafts and active matches keep their place. Existing tournament edits and archived events are preserved.
+## CricHeroes Live
 
-[Published tournament](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches) · [Fixtures](docs/padne/Padne-Fixtures.csv) · [Player names](docs/padne/Padne-Rosters.csv)
+1. Install on the operator PC and open **CricHeroes** in the top bar. The first selection is [Universal Padne vs Strikers Udinoor](https://webticker.cricheroes.com/modern-edge/29044167/). This match has finished. The published result is Universal Padne 80/2, Strikers Udinoor 58/7.
+2. Paste the next organizer-supplied modern-edge ticker link or match ID. Select **Connect match**, then verify both teams and match status. The app checks the public Padne tournament listings for that ID. It waits if the scorecard is unavailable. Starting times never trigger a switch.
+3. On the same trusted LAN, select the Ethernet address in the vMix Pro section, then **Copy vMix URL**. Use **Add Input → Web Browser** in vMix at 1920 × 1080. The address ends in `/padne-live` and stays the same across match changes. The sample stadium appears only on the studio monitor.
+4. Choose the CricCast theme in **Themes**. Use **Squads** for the seven published tournament lists. **Batting lineup** and **Fielding lineup** use the match selection when supplied and label the fallback tournament squad. Player IDs distinguish players with the same name. Local team branding and player photos take priority. Initials fill missing portraits.
+5. **Player card** offers performances from both innings. Striker, non-striker, bowler, partnership and scorecards follow the published game. **Auto effects** is off by default. Turn it on to animate a newly observed four, six or wicket. Several deliveries can arrive together and only the newest is considered. Use F2, F3 or F4 for manual effects, F6 for player selection, Escape to return to score and Space to hide or show. These defaults follow your remapped shortcuts when the CricHeroes desk has focus.
 
-The snapshot covers five six-over league matches and 55 listed players across seven teams. Start any fixture manually. Match 1 had begun when collected. SPU won the toss and fielded. No score or start time is imported. Check the live scorecard before broadcasting. You can use Official result after a game ends.
+### Source and availability
+
+The ticker URL identifies the match. CricCast reads the [public Padne scorecard and team pages](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches) and draws its own overlays. This is an unofficial integration. It does not write to the organizer’s account, receive private controls or change local manual scoring records. Check permission to broadcast the published data and player images.
+
+The operator PC needs internet access and the Windows system curl.exe. Public pages can lag, change format or become unavailable. While the monitor or browser source is open, live checks run about every ten seconds. The displayed age tracks successful reads, not the age of the last delivery. If reads fail, the live score clears after 45 seconds without a successful read. Use the separate manual `/live` source if needed. Close the app only after taking the input off air.
+
+[Squad snapshot with player IDs](docs/padne/Padne-Rosters.csv) · 75 roster entries, seven teams. The CricHeroes desk refreshes the squad directory and looks up published portraits on demand.
+
+## Manual Padne Cup workspace
+
+The **Padne Cup** button opens the original editable [fixture snapshot](docs/padne/Padne-Fixtures.csv). Its five six-over fixtures and initial roster are separate from the automatic source. Verify the playing order, match length and lineup before manual scoring. Existing saved matches and tournament edits are preserved.
+
 
 Verify local playing conditions and qualification rules in Settings. The custom league uses editable defaults of two points for a win, one for a tie, two qualifiers, no automatic powerplay or bowler limit, and six balls per over. Team codes and colours are local presentation choices. Use **Teams → Squad → Player names** to verify the playing side before scoring. Universal Padne had two published names, so nine open slots are provided. Registered lists may differ from actual playing sides.
 
