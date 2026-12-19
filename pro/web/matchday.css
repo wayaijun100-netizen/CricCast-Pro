@@ -1,0 +1,405 @@
+/* The desk shares the output renderer and the studio palette. */
+.eventName {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+.eventName span {
+  margin-left: 10px;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #bba3ff;
+  background: #251d39;
+  border: 1px solid #49336e;
+  border-radius: 4px;
+  padding: 5px 8px;
+  vertical-align: middle;
+}
+#desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.07fr) minmax(440px, 1fr);
+  align-items: start;
+  gap: clamp(18px, 2.2vw, 48px);
+  max-width: 1900px;
+  margin: 0 auto;
+}
+.leftStack,
+.librarySide {
+  min-width: 0;
+}
+.leftStack {
+  position: sticky;
+  top: 0;
+}
+#desk button,
+.game button {
+  font-size: 13px;
+  padding: 9px 12px;
+}
+#desk .plain {
+  color: #c4b1ff;
+}
+#desk button:disabled {
+  opacity: 0.43;
+  cursor: default;
+}
+#desk .bar {
+  gap: 10px;
+  letter-spacing: 0;
+}
+#desk .monitor {
+  background: var(--panel);
+}
+.monitor .screen {
+  isolation: isolate;
+}
+.monitor .screen iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color-scheme: light;
+}
+.monitor .screen .canvas[hidden] {
+  display: none;
+}
+#themeLabel {
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+#monitorLabel {
+  font-size: 15px;
+}
+#heroStatus {
+  font-size: 15px;
+  line-height: 1.45;
+}
+#heroDetails {
+  font-size: 13px;
+  margin: 5px 0 15px;
+}
+#strip {
+  gap: 8px;
+}
+#liveControls {
+  margin-top: var(--g);
+}
+#liveControls .bar {
+  min-height: 50px;
+}
+.quickScenes,
+.themeList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#desk .quickScenes button,
+#desk .themeList button {
+  font-weight: 680;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #ffffff21;
+  min-height: 78px;
+  flex-direction: column;
+  gap: 9px;
+  background: #1b1428;
+}
+.quickScenes button:before,
+.themeList button:before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background:
+    linear-gradient(110deg, #160d30cc, #100b22a8),
+    url(metal.png) center 45% / cover;
+  z-index: -1;
+}
+.quickScenes button:nth-child(2):before,
+.themeList button:nth-child(2):before {
+  filter: hue-rotate(128deg);
+}
+.quickScenes button:nth-child(3):before,
+.themeList button:nth-child(3):before {
+  filter: hue-rotate(298deg);
+}
+#desk .quickScenes button:hover,
+#desk .themeList button:hover {
+  border-color: var(--purple);
+  filter: brightness(1.2);
+}
+#desk .themeList button {
+  font-size: 23px;
+  font-weight: 400;
+  border-bottom: 3px solid var(--tone);
+}
+#library .pagehead {
+  margin: 3px 0 16px;
+  gap: 8px;
+}
+#library .pagehead p {
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+#library .pagehead button {
+  white-space: nowrap;
+}
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 21px 20px;
+}
+.wait svg,
+.award svg {
+  color: var(--purple);
+  flex: none;
+}
+.wait p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.sectionHead,
+.meta,
+.opponent,
+.gameFoot,
+.award,
+.pills {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sectionHead {
+  font-weight: 700;
+  font-size: 17px;
+  margin: 20px 0 11px;
+}
+.sectionHead > span {
+  font-size: 12px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: var(--purple);
+  background: #261e3e;
+}
+.game {
+  padding: 17px 20px 15px;
+}
+.game + .game {
+  border-top: 1px solid #303243;
+}
+.meta {
+  font-size: 11px;
+  font-weight: 650;
+  color: #a0a6bf;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.opponent {
+  min-height: 42px;
+  gap: 12px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.opponent .crest {
+  width: 35px;
+  height: 35px;
+}
+.opponent small {
+  font-size: 13px;
+  color: #9b9eb6;
+}
+.opponent small:not(:empty):after {
+  content: ' ov';
+}
+.opponent strong {
+  font:
+    30px/1 Sport,
+    sans-serif;
+  min-width: 63px;
+  text-align: right;
+}
+.gameFoot {
+  gap: 4px;
+  margin-top: 10px;
+}
+.gameFoot > span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mint);
+  margin-right: auto;
+  font-weight: 620;
+}
+.livePill {
+  background: #cf2549;
+  padding: 5px;
+  color: white;
+  border-radius: 4px;
+}
+.take {
+  background: #332459;
+  border-color: #54368c;
+  color: #e6ddff;
+}
+.take:hover,
+.picked {
+  background: #6f34d8;
+  border-color: #9c65f1;
+  color: white;
+}
+#library > .row {
+  margin: 12px 0;
+}
+.pills {
+  margin: 16px 0;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.full {
+  padding: 18px;
+}
+.full h2 {
+  color: var(--mint);
+  margin: 8px 0 15px;
+}
+.award {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 15px;
+  font-size: 12px;
+  color: #aaaec5;
+}
+.award b {
+  display: block;
+  margin-top: 3px;
+  color: white;
+  font-size: 16px;
+}
+.statTable {
+  overflow-x: auto;
+}
+.statTable table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.statTable td,
+.statTable th {
+  font-size: 13px;
+  padding: 10px 9px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.statTable td:first-child,
+.statTable th:first-child {
+  text-align: left;
+}
+.statTable td:first-child {
+  font-weight: 650;
+}
+.statTable th {
+  font-size: 11px;
+  color: #c2b4ef;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  background: #221d35;
+}
+.statTable tr:last-child td {
+  border: 0;
+}
+.squadGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#desk .squadGrid button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 13px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.squadGrid small {
+  display: block;
+  color: #abb2ca;
+  font-weight: 500;
+  margin-top: 5px;
+}
+#library .url code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#library .pad > .game {
+  padding-left: 0;
+  padding-right: 0;
+}
+#library .card > .pad:has(.statTable) {
+  padding: 10px;
+}
+@media (max-width: 1220px), (max-height: 800px) {
+  #desk {
+    gap: 15px;
+  }
+  #desk button,
+  .game button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #desk .pad,
+  .game {
+    padding: 13px;
+  }
+  .eventName span {
+    display: none;
+  }
+  .opponent {
+    font-size: 14px;
+  }
+  #desk .quickScenes button {
+    min-height: 64px;
+  }
+  .squadGrid .crest {
+    width: 32px;
+  }
+  .leftStack {
+    position: static;
+  }
+}
+@media (max-width: 990px) {
+  #desk {
+    grid-template-columns: 1fr;
+  }
+  .eventName {
+    display: none;
+  }
+}
+
+#library .statTable td:nth-child(-n + 2) {
+  white-space: normal;
+  min-width: 88px;
+  line-height: 1.38;
+  text-align: left;
+}
+#library .statTable th:nth-child(2) {
+  text-align: left;
+}
+@media (max-width: 1220px) {
+  #library .statTable th,
+  #library .statTable td {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+  #library .statTable td:nth-child(-n + 2) {
+    min-width: 80px;
+  }
+  #server {
+    display: flex !important;
+    font-size: 11px;
+    max-width: 180px;
+  }
+}

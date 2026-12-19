@@ -17,10 +17,28 @@ function publish(message, details = '', available = {}) {
 function receive(data) {
   delta = data.clock - Date.now()
   const g = data.game
+  if (data.scene) {
+    deadline = Date.now() + 45000
+    game = data.scene
+    draw()
+    return publish(
+      'Showing · ' + (game.special.caption || game.special.title),
+      g
+        ? 'Return to ' + g.s.bat.name + ' · ' + g.s.score
+        : 'Select Clear graphic to return to transparent output.',
+    )
+  }
   if (!g) {
     game = null
     draw()
-    return publish(data.id + ' · ' + (data.error || 'Finding the published scorecard…'))
+    return publish(
+      data.hidden
+        ? 'Output hidden'
+        : data.id
+          ? data.id + ' · ' + (data.error || 'Finding the published scorecard…')
+          : 'Ready for a match',
+      data.id ? '' : 'Choose a live match or show a fixture or result.',
+    )
   }
   const s = g.s
   const heading = [s.bat.name, s.bowl.name].join(' vs ')
@@ -100,14 +118,9 @@ async function poll() {
   }
 }
 document.addEventListener(
-  'error',
+  'load',
   (e) => {
-    if (e.target.matches?.('img.face')) {
-      const fallback = document.createElement('span')
-      fallback.className = 'face'
-      fallback.textContent = e.target.alt
-      e.target.replaceWith(fallback)
-    }
+    if (e.target.matches?.('.published img')) e.target.classList.add('ready')
   },
   true,
 )
@@ -122,6 +135,11 @@ setInterval(() => {
   }
   if (game.queue.length || game.until || game.sponsor) {
     if (game.until && now >= game.until) {
+      if (game.special) {
+        game = null
+        draw()
+        return
+      }
       game.until = 0
       game.card = ''
     }

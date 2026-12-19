@@ -866,3 +866,65 @@
 .canvas .treedraw.separate .branch article:before {
   display: none;
 }
+
+.canvas .recap .versus {
+  align-items: center;
+  gap: 15px;
+  margin: 6px 0 24px;
+}
+.canvas .recap .versus > div {
+  width: 490px;
+}
+.canvas .recap .versus .crest {
+  width: 162px;
+  height: 162px;
+}
+.canvas .recap .versus strong {
+  font-size: 55px;
+  line-height: 1;
+  min-height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+.canvas .recap .versus b {
+  font-size: 94px;
+}
+.canvas .recap small {
+  font-size: 30px;
+  color: #e4e4f8;
+  margin-left: 18px;
+}
+.canvas .recap .decision {
+  background: linear-gradient(105deg, var(--ac), #30164b);
+  font: 54px Sport;
+  padding: 10px 22px;
+  clip-path: polygon(2% 0, 100% 0, 98% 100%, 0 100%);
+  margin-bottom: 12px;
+}
+.canvas .figuresBoard td {
+  font-size: 27px;
+  padding: 8px 12px;
+}
+.canvas .rankings td {
+  font-size: 29px;
+  max-width: 690px;
+}
+.canvas .face.published {
+  position: relative;
+  overflow: hidden;
+}
+.canvas .face.published img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #28283b;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.canvas .face.published img.ready {
+  opacity: 1;
+}

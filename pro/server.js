@@ -3,36 +3,93 @@ const fs = require('node:fs'),
   os = require('node:os'),
   crypto = require('node:crypto'),
   path = require('node:path')
-const hash = (b) => crypto.createHash('sha256').update(b).digest('hex')
-const routes = ['live', 'scorebar', 'events', 'players', 'fullscreen', 'sponsors', 'logo', 'lowerthird']
+const Matchday = require('./web/matchday')
+const liveCards = [
+  '',
+  'Striker',
+  'Non-striker',
+  'Bowler',
+  'Partnership',
+  'Match intro',
+  'Team comparison',
+  'Playing XI',
+  'Opposition XI',
+  'Batting card',
+  'Bowling card',
+  'Match result',
+  'Player card',
+]
+function selection(x) {
+  if (
+    !x ||
+    Object.keys(x).some(
+      (k) => !['id', 'card', 'feature', 'profile', 'hidden', 'effects', 'theme', 'hold', 'ip'].includes(k),
+    ) ||
+    (x.id && !/^\d{5,12}$/.test(x.id)) ||
+    !liveCards.includes(x.card || '') ||
+    (x.feature && !/^[a-z]+:[a-z0-9]+(?::\d+)?$/.test(x.feature)) ||
+    (x.profile && !/^\d+-(bowl|bat)-\d+$/.test(x.profile)) ||
+    !Object.hasOwn(Matchday.themes, x.theme)
+  )
+    throw Error('Invalid display selection')
+  return {
+    id: String(x.id || ''),
+    card: x.card || '',
+    feature: String(x.feature || ''),
+    profile: String(x.profile || ''),
+    hidden: !!x.hidden,
+    effects: !!x.effects,
+    hold: !!x.hold,
+    theme: x.theme,
+    ip: String(x.ip || '').slice(0, 60),
+  }
+}
+
 exports.start = async function (dir, port = 5050) {
-  const file = path.join(dir, 'studio.json'),
+  const file = path.join(dir, 'broadcast.json'),
     media = path.join(dir, 'media')
   fs.mkdirSync(media, { recursive: true })
-  let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null,
+  const day = require('./padne-day').createDirectory(dir)
+  const defaults = require('./web/engine').example().style
+  let style = { ...defaults },
+    teams = [],
+    mode = 'Standard',
     rev = 0
-  // Preserve the older file before the first 1.1 save, outside the rolling backups.
-  const legacy = file + '.before-1.1'
-  if (state && !state.schemaVersion && !fs.existsSync(legacy))
-    fs.copyFileSync(file, legacy, fs.constants.COPYFILE_EXCL)
-  if (state && (state.schemaVersion || 1) < 3 && !fs.existsSync(file + '.before-2.0'))
-    fs.copyFileSync(file, file + '.before-2.0', fs.constants.COPYFILE_EXCL)
-  const peers = new Set(),
-    token = crypto.randomUUID()
-  const send = (r, o) => r.end(JSON.stringify(o))
-  const snap = () => JSON.stringify(state?.output ? { ...state.output, clock: Date.now() } : null)
-  const local = '127.0.0.1:' + port
-  const timer = setInterval(() => {
-    for (let r of peers) r.write(': ping\n\n')
-  }, 10000)
-  timer.unref()
-  function asset(b) {
-    if (b.length > 2000000 || b.slice(0, 8).toString('hex') !== '89504e470d0a1a0a')
-      throw Error('Invalid media')
-    let id = hash(b)
-    fs.writeFileSync(path.join(media, id), b)
-    return '/media/' + id
+  // The older manual scoring workspace is only a source of local artwork.
+  try {
+    const old = JSON.parse(fs.readFileSync(path.join(dir, 'studio.json'), 'utf8'))
+    const cup = old.cups?.find((c) => c.id === 'padne-2332674')
+    teams = old.teams.filter((t) => t.cupId === 'padne-2332674')
+    style = { ...defaults, ...old.style, logo: cup?.logo || old.style.logo }
+    mode = old.mode || mode
+  } catch {}
+  if (!Object.hasOwn(Matchday.themes, style.theme)) style.theme = 'Neon Strike'
+  let settings = selection({ theme: style.theme, hold: true })
+  if (fs.existsSync(file)) settings = selection(JSON.parse(fs.readFileSync(file, 'utf8')))
+  // Never replay a temporary on-air graphic after a restart.
+  Object.assign(settings, { feature: '', card: '', profile: '' })
+  function program(next) {
+    const theme = next.theme,
+      [accent, secondary] = Matchday.themes[theme]
+    const feature = next.feature ? Matchday.scene(day.view(), next.feature, teams) : null
+    if (next.feature && !feature) throw Error('This item is no longer available. Refresh and choose again.')
+    const hero = {
+      ...next,
+      feature,
+      clear: Date.now(),
+      until: !next.hold && (feature || next.card) ? Date.now() + 10000 : 0,
+    }
+    return {
+      style: { ...style, ...(theme === style.theme ? {} : { accent, secondary }), theme },
+      mode,
+      teams,
+      hero,
+    }
   }
+  let state = program(settings)
+  const token = crypto.randomUUID()
+  const send = (r, o) => r.end(JSON.stringify(o))
+  const local = '127.0.0.1:' + port
   const server = http.createServer(async (q, r) => {
     r.setHeader(
       'Content-Security-Policy',
@@ -47,12 +104,9 @@ exports.start = async function (dir, port = 5050) {
       }
       let p = q.url.split('?')[0],
         admin = q.socket.remoteAddress === '127.0.0.1' && q.headers.host === local
-      if (p === '/stream') {
-        r.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
-        peers.add(r)
-        r.on('close', () => peers.delete(r))
-        r.write('retry: 1000\ndata: ' + snap() + '\n\n')
-        return
+      if (p === '/live') {
+        r.writeHead(302, { Location: '/padne-live' })
+        return r.end()
       }
       let fn = p.slice(1)
       if (/^\/padne-photo\/[a-f0-9]{64}$/.test(p)) {
@@ -76,12 +130,12 @@ exports.start = async function (dir, port = 5050) {
         )
         r.setHeader('Referrer-Policy', 'no-referrer')
       }
-      if (routes.includes(fn)) fn = 'overlay.html'
       if (!fn && admin) fn = 'index.html'
       if (
         /^\/media\/[a-f0-9]{64}$/.test(p) ||
         (/^[a-z0-9-]+\.(png|woff2|js|css|html)$/.test(fn) &&
-          (!['index.html', 'app.js', 'padne.js', 'hub.js', 'hub.css', 'ui.css'].includes(fn) || admin))
+          (!['index.html', 'app.js', 'padne.js', 'matchday.js', 'hub.js', 'hub.css', 'ui.css'].includes(fn) ||
+            admin))
       ) {
         let f = p.startsWith('/media/') ? path.join(dir, fn) : path.join(__dirname, 'web', fn)
         if (!fs.existsSync(f)) {
@@ -107,62 +161,44 @@ exports.start = async function (dir, port = 5050) {
         return r.end()
       }
       r.setHeader('Content-Type', 'application/json')
-      if (p === '/padne-rosters')
-        return send(
-          r,
-          require('./padne-feed')
-            .rosters()
-            .map((t) => ({ name: t.name, players: t.players.map((p) => ({ name: p.name, id: p.id })) })),
-        )
+      if (p === '/padne-day') {
+        day.refresh(q.method === 'POST')
+        return send(r, day.view())
+      }
       if (p === '/status')
         return send(r, {
           folder: dir,
-          peers: peers.size,
           ips: Object.values(os.networkInterfaces())
             .flat()
             .filter((n) => n.family === 'IPv4' && !n.internal)
             .map((n) => n.address + ':' + port),
-          routes: ['padne-live', ...routes],
+          routes: ['padne-live'],
         })
-      if (p === '/state' && q.method === 'GET') return send(r, { state, rev })
-      if (p === '/backup') {
-        let files = {}
-        for (let id of new Set(JSON.stringify(state).match(/[a-f0-9]{64}/g) || []))
-          if (fs.existsSync(path.join(media, id))) files[id] = fs.readFileSync(path.join(media, id), 'base64')
-        return send(r, { state, files, version: 1 })
-      }
-      let chunks = [],
-        size = 0
-      for await (let c of q) {
-        if ((size += c.length) > 150e6) throw Error('Too large')
-        chunks.push(c)
-      }
-      const b = Buffer.concat(chunks)
-      if (p === '/upload') return send(r, asset(b))
-      if (p === '/state' && q.method === 'POST') {
-        const a = JSON.parse(b)
+      if (p === '/program' && q.method === 'GET')
+        return send(r, {
+          settings,
+          rev,
+          branding: teams.map(({ sourceId, code, logo, color }) => ({ sourceId, code, logo, color })),
+        })
+      if (p === '/program' && q.method === 'POST') {
+        const chunks = []
+        let size = 0
+        for await (const c of q) {
+          if ((size += c.length) > 8192) throw Error('Too large')
+          chunks.push(c)
+        }
+        const a = JSON.parse(Buffer.concat(chunks))
         if (a.rev !== rev) {
           r.writeHead(409)
-          return r.end('Reload studio before editing')
+          return r.end('Please reload the studio')
         }
-        if (
-          !Array.isArray(a.state?.matches) ||
-          !Array.isArray(a.state.teams) ||
-          (a.state.active !== -1 && !a.state.matches[a.state.active]) ||
-          !a.state.output
-        )
-          throw Error('Invalid state')
-        for (let [id, data] of Object.entries(a.files || {})) {
-          if (asset(Buffer.from(data, 'base64')) !== '/media/' + id) throw Error('Invalid file')
-        }
-        fs.writeFileSync(file + '.new', JSON.stringify(a.state), { flush: true })
-        if (state) fs.copyFileSync(file, file + '.bak' + (rev % 5))
+        const next = selection(a.settings)
+        const output = program(next)
+        fs.writeFileSync(file + '.new', JSON.stringify(next), { flush: true })
         fs.renameSync(file + '.new', file)
-        state = a.state
-        rev++
-        const msg = 'data: ' + snap() + '\n\n'
-        for (let peer of peers) peer.write(msg)
-        return send(r, rev)
+        settings = next
+        state = output
+        return send(r, ++rev)
       }
       r.writeHead(404)
       r.end()

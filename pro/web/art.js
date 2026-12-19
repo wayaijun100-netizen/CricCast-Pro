@@ -15,7 +15,13 @@ function crest(t) {
 }
 function portrait(p) {
   if (location.pathname === '/padne-live' && /^\/padne-photo\/[a-f0-9]{64}$/.test(p.photo))
-    return `<img class="face" src="${esc(p.photo)}" alt="${esc(p.name.slice(0, 2))}">`
+    return `<span class="face published">${esc(
+      p.name
+        .split(/\s+/)
+        .map((v) => v[0])
+        .join('')
+        .slice(0, 2),
+    )}<img src="${esc(p.photo)}" alt=""></span>`
   if (safe(p.photo)) return img(p.photo, 'face')
   if (/^sample[0-3]$/.test(p.photo))
     return `<span class="face" style="background-image:url(/players.png);background-size:200%;background-position:${(+p.photo[6] % 2) * 100}% ${+p.photo[6] > 1 ? 100 : 0}%"></span>`
@@ -395,8 +401,18 @@ function streamers(amount = 48) {
 }
 function arena(x) {
   const label = `<label>${esc(x.subtitle)}</label>`
+  if (x.kind === 'matchup') {
+    return `<div class="board recap"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section>
+    <div class="versus">${x.teams.map((t) => `<div>${crest(t)}<strong>${esc(t.name)}</strong>${x.result ? `<b>${esc(t.score || '—')}</b>${t.ov ? `<small>${esc(t.ov)} ov</small>` : ''}` : ''}</div>`).join('<b>VS</b>')}</div>
+    <div class="decision">${esc(x.result || 'Thanveer Ali Memorial Cup')}</div>
+    ${x.award ? `<small>Player of the match  ·  ${esc(x.award)}</small>` : ''}</section></div>`
+  }
+  if (x.kind === 'roster') {
+    return `<div class="board"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section class="xi">${x.people.map((p) => `<div>${portrait(p)}${esc(p.name)}</div>`).join('')}</section></div>`
+  }
+
   if (x.kind === 'profile') {
-    return `<div class="pcard"><div class="texture"></div>${portrait(x.person)}<section><label>${esc(x.team.code)} &nbsp; / &nbsp; Tournament</label><strong>${esc(x.person.name)}</strong><div class="figures">${x.rows.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div></section>${crest(x.team)}</div>`
+    return `<div class="pcard"><div class="texture"></div>${portrait(x.person)}<section><label>${esc(x.team.code)} &nbsp; / &nbsp; ${esc(x.subtitle || 'Tournament')}</label><strong>${esc(x.person.name)}</strong><div class="figures">${x.rows.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div></section>${crest(x.team)}</div>`
   }
   if (x.kind === 'tree') {
     const stages = x.stages

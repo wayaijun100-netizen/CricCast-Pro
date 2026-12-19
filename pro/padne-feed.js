@@ -1,5 +1,6 @@
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
+const Matchday = require('./web/matchday')
 const { padneEvent } = require('./web/padne')
 const { rate, overs } = require('./web/engine')
 const snapshot = require('./padne-squads.json')
@@ -275,11 +276,34 @@ function createFeed() {
   let cache = {}
   return function feed(state) {
     const control = state?.hero || {}
-    const id = String(control.id || current)
+    const id = String(control.id || '')
     if (cache.id !== id) cache = { id, next: 0 }
     const entry = cache,
       now = Date.now()
     const teams = rosters()
+    const featured = control.feature && !control.hidden && (!control.until || now < control.until)
+    const response = { id, clock: now, hidden: !!control.hidden }
+    if (featured) {
+      const special = structuredClone(control.feature)
+      if (special.team) {
+        const roster = teams.find((t) => t.id === special.team.id)
+        const local = state.teams.find((t) => t.sourceId === special.team.id)
+        for (const p of special.people || [special.person].filter(Boolean)) {
+          const name = roster?.players.find((x) => x.id === p.id)
+          p.photo = local?.players?.find((x) => x.name === p.name)?.photo || portraitPath(name?.photo)
+        }
+      }
+      response.scene = {
+        style: state.style,
+        special,
+        card: 'Tournament',
+        until: control.until,
+        queue: [],
+        sponsors: state.sponsors || [],
+        bug: state.bug,
+      }
+    }
+    if (!id) return response
     if (now >= entry.next && !entry.busy) {
       entry.busy = true
       ;(async () => {
@@ -314,16 +338,14 @@ function createFeed() {
         })
     }
     const age = entry.stamp ? now - entry.stamp : null
-    const response = { id, clock: now, age, hidden: !!control.hidden, error: entry.error || '' }
+    Object.assign(response, { age, error: entry.error || '' })
     if (!entry.game || (!entry.game.ended && age > 45000) || !state?.style) return response
     const g = structuredClone(entry.game),
       s = g.s
     for (const t of [s.bat, s.bowl]) {
       const local = state.teams.find((x) => x.cupId === 'padne-2332674' && +x.sourceId === t.id)
       const roster = teams.find((x) => x.id === t.id)
-      t.code = local?.code || padneEvent.teams.find((x) => x.id === t.id)?.code || t.name.slice(0, 3)
-      t.logo = local?.logo
-      t.color = local?.color
+      Object.assign(t, Matchday.team(t, state.teams))
       t.squad = !t.players.length
       if (t.squad) t.players = (roster?.players || []).map((p) => ({ ...p, role: '' }))
       const featured = g.profiles.filter((x) => x.teamId === t.id).map((x) => x.player)
@@ -374,4 +396,14 @@ function createFeed() {
     }
   }
 }
-module.exports = { feed: createFeed(), parse, parseSquads, pathFor, rosters, getPortrait }
+module.exports = {
+  read,
+  field,
+  payload,
+  feed: createFeed(),
+  parse,
+  parseSquads,
+  pathFor,
+  rosters,
+  getPortrait,
+}

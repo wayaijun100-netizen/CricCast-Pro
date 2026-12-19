@@ -726,6 +726,74 @@ test('Published squads keep duplicate names with separate player IDs and ignore 
   assert.equal(teams[0].players[0].photo, '')
   assert.ok(teams[0].players[1].photo)
   const saved = require('./padne-squads.json')
-  assert.equal(saved.length, 7)
-  assert.equal(saved.flatMap((t) => t.players).length, 75)
+  assert.equal(saved.length, 14)
+  assert.equal(saved.flatMap((t) => t.players).length, 94)
+})
+
+const Matchday = require('./web/matchday')
+const source = require('./padne-day')
+const catalog = {
+  past: require('./padne-results.json'),
+  teams: require('./padne-squads.json'),
+  live: [],
+  upcoming: [],
+}
+test('Bundled results contain both innings, the official winner and a player card for each match', () => {
+  assert.equal(new Set(catalog.past.map((g) => g.id)).size, 10)
+  for (const g of catalog.past) {
+    assert.equal(g.innings.length, 2)
+    for (const [i, inn] of g.innings.entries()) {
+      assert.equal(inn.score, g.teams.find((t) => t.id === inn.teamId).score)
+      assert.ok(Matchday.scene(catalog, 'lineup:' + g.id + ':' + i).people.length >= 9)
+      for (const k of ['bat', 'bowl'])
+        assert.ok(Matchday.scene(catalog, k + ':' + g.id + ':' + i).rows.length)
+    }
+    assert.equal(Matchday.scene(catalog, 'result:' + g.id).result, g.result)
+    assert.equal(Matchday.scene(catalog, 'player:' + g.id + ':' + g.award.id).subtitle, 'Player of the match')
+    assert.equal(
+      g.teams.some((t) => t.name === g.winner),
+      true,
+    )
+  }
+  assert.equal(Matchday.scene(catalog, 'result:000000'), undefined)
+  assert.equal(Matchday.scene(catalog, 'results:1').rows.length, 4)
+  assert.equal(Matchday.scene(catalog, 'results:0').rows.length, 6)
+})
+test('Tournament totals use scorecards and preserve the source', () => {
+  const original = JSON.stringify(catalog)
+  const a = Matchday.leaders(catalog, 'runs'),
+    b = Matchday.leaders(catalog, 'wickets')
+  assert.equal(a.rows[0][2], 155)
+  assert.equal(b.rows[0][2], 8)
+  assert.equal(
+    Matchday.leaders(catalog, 'teams').rows.reduce((a, r) => a + r[2], 0),
+    10,
+  )
+  assert.equal(JSON.stringify(catalog), original)
+})
+test('Read only listings use Padne IDs, accept empty pages and never switch by time', () => {
+  const m = {
+    match_id: 29051841,
+    tournament_id: 2332674,
+    status: 'upcoming',
+    match_start_time: '2026-12-19T20:35:00Z',
+    team_a: 'A',
+    team_b: 'B',
+    team_a_id: 7,
+    team_b_id: 9,
+  }
+  const html = pageFor({ matches: { status: true, data: [m, { ...m, tournament_id: 42 }] } })
+  const upcoming = source.listings(html, 'upcoming')
+  assert.equal(upcoming.length, 1)
+  assert.equal(upcoming[0].date, '2026-12-20')
+  assert.ok(!Object.hasOwn(upcoming[0], 'time'))
+  assert.equal(Matchday.scene({ ...catalog, upcoming }, 'intro:29051841').title, 'Up next')
+  assert.equal(Matchday.scene({ ...catalog, upcoming }, 'result:29051841'), undefined)
+  assert.deepEqual(source.listings(pageFor({ matches: { status: false, data: {} } }), 'live'), [])
+  assert.throws(() => source.listings('<html></html>', 'past'))
+})
+test('A closed feed stays transparent until a display selection is made', () => {
+  assert.equal(Matchday.scene(catalog, ''), undefined)
+  assert.equal(Matchday.scene(catalog, 'squad:15435380:0'), undefined)
+  assert.equal(Matchday.scene(catalog, 'squad:15418508:0').people.length, 11)
 })
