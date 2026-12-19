@@ -2,6 +2,10 @@
 
 This edition of CricCast follows [Star of Padne](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches). The organizer has sole control of the schedule, scoring and results. This branch has no match editor, run buttons, local points controls or score-changing hotkeys. CricCast draws its own graphics from published figures.
 
+![CricCast Pro 2.1.0 showing the semifinal result in Preview only alongside recent matches](docs/CricCast-Studio.png)
+
+[View the broadcast gallery](#broadcast-gallery)
+
 ## On match day
 
 1. Close the older app and install the Windows x64 build on the operator PC. Keep this PC connected to the internet. Connect both PCs to the same trusted local network and allow the app through the private network firewall.
@@ -23,6 +27,18 @@ This edition of CricCast follows [Star of Padne](https://cricheroes.com/tourname
 | Escape | Return to score |
 | Space | Hide or show |
 | Ctrl + Shift + X | Clear all |
+
+## Broadcast gallery
+
+The studio monitor shows how the graphics look over a stadium background. The vMix browser source sends the graphics with a transparent background.
+
+| Player of the match | Match lineup |
+| --- | --- |
+| [![Yassar Arafath’s player card alongside the semifinal scorecard](docs/Match-centre.png)](docs/Match-centre.png) | [![SPU Payyanur’s nine-player semifinal lineup](docs/padne/Match-lineup.png)](docs/padne/Match-lineup.png) |
+| **Tournament leaders** | **Match result** |
+| [![Top eight run scorers in the Neon Strike theme](docs/Tournament.png)](docs/Tournament.png) | [![Town Madakkara beat SPU Payyanur by seven runs](docs/padne/Match-result.png)](docs/padne/Match-result.png) |
+
+[Open the transparent 1920 × 1080 scorebar](docs/padne/Live-scorebar.png) from a replay of the Strikers Udinoor chase against Universal Padne.
 
 ## Published data
 
