@@ -29,16 +29,29 @@ else {
       win.webContents.on('will-navigate', (e) => e.preventDefault())
       win.maximize()
       await win.loadURL(url)
-      win.on('close', (e) => {
-        if (
-          dialog.showMessageBoxSync(win, {
-            type: 'question',
-            message: 'Stop CricCast Pro and disconnect overlay outputs?',
-            buttons: ['Keep running', 'Exit'],
+      let exiting = false,
+        waiting = false
+      win.on('close', async (e) => {
+        if (exiting) return
+        e.preventDefault()
+        if (waiting) return
+        waiting = true
+        try {
+          if (await win.webContents.executeJavaScript('prepareClose()')) exiting = true
+        } catch {
+          const result = await dialog.showMessageBox(win, {
+            type: 'warning',
+            message: 'Unable to save the workspace. Exit without saving recent changes?',
+            buttons: ['Keep running', 'Exit without saving'],
             cancelId: 0,
-          }) === 0
-        )
-          e.preventDefault()
+            defaultId: 0,
+          })
+          exiting = result.response === 1
+        } finally {
+          waiting = false
+          if (exiting) win.close()
+          else win.webContents.focus()
+        }
       })
     } catch (e) {
       dialog.showErrorBox('Cannot open CricCast Pro', e.message)

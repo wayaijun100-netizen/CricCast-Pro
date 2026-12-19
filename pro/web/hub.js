@@ -11,6 +11,7 @@ const teamName = (id) => D.teams[id].name
 const teamLine = (id) => crest(D.teams[id]) + esc(teamName(id))
 const decisionText = (m) =>
   m.decision ? (m.decision.winner == null ? '' : teamName(m.decision.winner) + ' · ') + m.decision.reason : ''
+const cupTabs = ['Overview', 'Teams', 'Fixtures', 'Standings', 'Bracket', 'Leaders', 'Broadcast']
 function hub() {
   const c = getCup(),
     list = D.cups.filter((x) => !!x.archived === cupArchive)
@@ -43,7 +44,7 @@ function hub() {
     )
   }
   const r = Competition.report(D, c.title)
-  const tabs = ['Overview', 'Teams', 'Fixtures', 'Standings', 'Bracket', 'Leaders', 'Broadcast']
+  const tabs = cupTabs
   const views = [cupOverview, cupTeams, cupFixtures, cupStandings, cupBracket, cupLeaders, cupBroadcast]
   return (
     `<div class="row cuphead">${btn('cupList' + (c.archived ? ':archive' : ''), 'Tournaments', 'arrow-left')}${img(c.logo, 'crest')}<h2>${esc(c.title)}</h2><div class=push></div>${D.special ? btn('clear', 'Clear graphic', 'eye-off', 'danger') : ''}${btn('cupSetup', 'Settings', 'settings')}${btn('cupArchive', c.archived ? 'Restore' : 'Archive', 'archive')}</div>
@@ -112,7 +113,10 @@ function cupTeams(c, r) {
             : c.draw.flat().length >= c.capacity
               ? '<p>All slots filled. Check your draw before scheduling.</p>'
               : '<p>Add another team to your library, then return here to register it.</p>',
-          go('Teams', 'Team library', 'users'),
+          row(
+            c.draw.flat().length < c.capacity ? btn('cupNewTeam', 'New team', 'plus') : '',
+            go('Teams', 'Team library', 'users'),
+          ),
         )
       : '') +
     `<div class="row cupspace"><p>${Cups.active(c).length} active teams · ${free ? 'Drag teams to arrange the draw.' : 'Existing fixtures keep their original pairings.'}</p><div class=push></div>${free ? btn('cupMix', 'Random draw', 'shuffle') : ''}${cupGeneration(c)}</div>
@@ -145,7 +149,7 @@ function fixtureLine(c, r, m, small = false) {
         : 'In progress')
   const editable = !small && Cups.canEdit(D, c, m)
   const tools = !c.archived && !c.finished && (!c.rounds.length || m.ko === c.rounds.length)
-  return `<div class="fixtureLine"><div><small>${esc(m.stage)} · ${m.pool && !m.stage.startsWith('Group ' + m.pool + ' ·') ? 'Group ' + esc(m.pool) + ' · ' : ''}${m.overs} ov · ${esc(m.venue)} ${esc(m.when?.replace('T', ' '))}</small>
+  return `<div class="fixtureLine"><div><small>${esc(m.stage)} · ${m.pool && !m.stage.startsWith('Group ' + m.pool + ' ·') ? 'Group ' + esc(m.pool) + ' · ' : ''}${m.overs} ov${m.venue ? ' · ' + esc(m.venue) : ''} ${esc(m.when?.replace('T', ' '))}</small>
  <div class=pair>${teamLine(m.teams[0])}<em>VS</em>${teamLine(m.teams[1])}</div>
  <p>${esc(result)} ${m.archived ? ' · Archived' : ''}${m.pending ? '' : ' · ' + m.innings.map((i) => calc(m, i, D.teams).score).join(' / ')}</p></div>
  <div class=push></div>${row(!small && tools ? btn('cupResult:' + j, m.decision ? 'Edit result' : 'Official result') : '', editable ? btn('cupEditGame:' + j, 'Edit', 'pencil', '', 'Edit fixture') : '', editable && !m.ko ? btn('cupRemoveGame:' + j, '', 'trash-2', 'danger', 'Delete fixture') : '', m.archived ? (c.archived ? '' : btn('restoreMatch:' + j, 'Restore')) : m.decision ? '' : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', done ? '' : 'primary'))}</div>`
@@ -403,8 +407,8 @@ function cupForm(c) {
     form(
       c ? 'cupSetup' : 'cupCreate',
       row(
-        field('title', 'Tournament name', v.title, 'text', 'required maxlength=55'),
-        field('venue', 'Default venue', v.venue, 'text', 'required maxlength=65'),
+        field('title', 'Tournament name', v.title, 'text', 'maxlength=55'),
+        field('venue', 'Default venue (optional)', v.venue, 'text', 'maxlength=65'),
       ) +
         row(
           field(
@@ -494,7 +498,7 @@ const awardFields = (c, r) =>
   Object.entries(c.awards || Cups.awards(r))
     .map(([k, v], j) => field('award' + j, esc(k), v, 'text', 'maxlength=60'))
     .join('')
-function hubAction(id) {
+async function hubAction(id) {
   const [action, arg, section] = id.split(':'),
     j = +arg,
     c = getCup()
@@ -535,11 +539,11 @@ function hubAction(id) {
     case 'cupArchive':
       if (
         !c.archived &&
-        !confirm(
+        !(await confirmAction(
           M?.cupId === c.id
             ? 'Archiving this tournament closes its active match and clears the live feed. Continue?'
             : 'Archive this tournament and hide its fixtures from Matches?',
-        )
+        ))
       )
         return
       c.archived = !c.archived
@@ -557,6 +561,8 @@ function hubAction(id) {
       hubId = null
       cupArchive = false
       break
+    case 'cupNewTeam':
+      return teamForm(null, c)
     case 'cupEdit':
       teamId = j
       teamArchive = false
@@ -565,7 +571,11 @@ function hubAction(id) {
     case 'cupRemove':
       if (r.entries.length || c.rounds.length)
         throw Error('Keep the registered teams after fixture generation.')
-      if (!confirm('Remove this tournament copy of ' + teamName(j) + '? The team library stays unchanged.'))
+      if (
+        !(await confirmAction(
+          'Remove this tournament copy of ' + teamName(j) + '? The team library stays unchanged.',
+        ))
+      )
         return
       c.draw = c.draw.map((g) => g.filter((i) => i !== j))
       c.withdrawn = c.withdrawn.filter((i) => i !== j)
@@ -577,11 +587,11 @@ function hubAction(id) {
     case 'cupWithdraw':
       if (!c.withdrawn.includes(j)) {
         if (
-          !confirm(
+          !(await confirmAction(
             'Exclude ' +
               teamName(j) +
               ' from qualification? Resolve any outstanding fixtures using Official result.',
-          )
+          ))
         )
           return
         c.withdrawn.push(j)
@@ -611,7 +621,7 @@ function hubAction(id) {
     case 'cupGenerate': {
       const matches = Cups.schedule(D, c)
       if (!matches.length) return toast('All pairs are already scheduled.')
-      if (!confirm('Create ' + matches.length + ' new fixtures for ' + c.title + '?')) return
+      if (!(await confirmAction('Create ' + matches.length + ' new fixtures for ' + c.title + '?'))) return
       D.matches.push(...matches)
       hubTab = 'Fixtures'
       break
@@ -635,7 +645,12 @@ function hubAction(id) {
         action === 'cupClear'
           ? games.length + ' unplayed fixture(s) in ' + c.title
           : m.stage + ' · ' + m.teams.map(teamName).join(' vs ')
-      if (!confirm('Delete ' + target + '? Live matches and results are kept. This cannot be undone.')) return
+      if (
+        !(await confirmAction(
+          'Delete ' + target + '? Live matches and results are kept. This cannot be undone.',
+        ))
+      )
+        return
       for (const game of games) Competition.alter(D, 'matches', D.matches.indexOf(game), 'delete')
       break
     }
@@ -665,7 +680,7 @@ function hubAction(id) {
     case 'cupAdvance':
       return advanceForm(c, r)
     case 'cupReopen':
-      if (!confirm('Reopen the tournament and remove its champion designation?')) return
+      if (!(await confirmAction('Reopen the tournament and remove its champion designation?'))) return
       c.finished = false
       delete c.champion
       if (D.special?.id === c.id) clearAll()
@@ -674,7 +689,7 @@ function hubAction(id) {
       const pending = r.entries.filter((m) => m.ko === c.rounds.length)
       if (pending.some((m) => !m.pending || m.decision))
         throw Error('Only a completely unplayed round can be rolled back.')
-      if (!confirm('Remove the last unplayed round and review the pairings again?')) return
+      if (!(await confirmAction('Remove the last unplayed round and review the pairings again?'))) return
       for (const m of pending) Competition.alter(D, 'matches', D.matches.indexOf(m), 'delete')
       c.rounds.pop()
       break
@@ -722,7 +737,15 @@ function fixtureForm(c, r, index = -1, previous = null) {
   const active = Cups.active(c)
   const groups = c.draw.map((g, j) => [j, 'Group ' + Cups.label(j), g.filter((id) => active.includes(id))])
   const available = groups.filter(([, , ids]) => ids.length >= 2)
-  if (!m?.ko && !available.length) throw Error('Register two active teams in the same group first.')
+  if (!m?.ko && !available.length) {
+    hubTab = 'Teams'
+    render()
+    return toast(
+      grouped
+        ? 'Place two active teams in the same group first.'
+        : 'Register two teams first. Player names are optional.',
+    )
+  }
   const source = m || previous
   const group = available.find(([, , ids]) => ids.includes(source?.teams[0])) || available[0]
   const options = (ids) => ids.map((id) => [id, teamName(id)])
@@ -745,7 +768,7 @@ function fixtureForm(c, r, index = -1, previous = null) {
           ? '<p class=warn>A team has withdrawn. Check the replacement pairing before saving.</p>'
           : '') +
         row(
-          field('stage', 'Fixture name', m?.stage || 'Match ' + n, 'text', 'required maxlength=50'),
+          field('stage', 'Fixture name', m?.stage || 'Match ' + n, 'text', 'maxlength=50'),
           grouped
             ? field(
                 'group',
@@ -761,7 +784,7 @@ function fixtureForm(c, r, index = -1, previous = null) {
           field('b', 'Team B', b, options(ids)),
         ) +
         row(
-          field('venue', 'Venue', source?.venue || c.venue, 'text', 'required maxlength=65'),
+          field('venue', 'Venue (optional)', source?.venue || c.venue, 'text', 'maxlength=65'),
           num('overs', 'Overs', source?.overs ?? c.overs, 1, 100),
         ) +
         field('when', 'Local start time (optional)', m?.when || '', 'datetime-local') +
@@ -791,7 +814,7 @@ function fixtureForm(c, r, index = -1, previous = null) {
   }
 }
 
-function hubSubmit(f, x) {
+async function hubSubmit(f, x) {
   let c = getCup(),
     m = D.matches[+x.idx],
     r = c && Competition.report(D, c.title)
@@ -799,11 +822,15 @@ function hubSubmit(f, x) {
     case 'cupCreate':
     case 'cupSetup': {
       if (f.id === 'cupCreate') c = null
-      let config = { title: x.title.trim(), venue: x.venue.trim(), type: x.type, free: !!+x.free }
+      let config = {
+        title: x.title.trim() || c?.title || Competition.newTitle(D, 'Tournament'),
+        venue: x.venue.trim(),
+        type: x.type,
+        free: !!+x.free,
+      }
       for (let k of ['capacity', 'qualify', 'overs', 'bpo', 'pp', 'limit', 'points', 'tie', 'nb', 'wide'])
         config[k] = +x[k]
       const count = c?.draw.length || (x.type === 'groups' ? +x.groups : 1)
-      if (!config.title || !config.venue) throw Error('Enter tournament name and venue.')
       if (
         [...D.cups, ...D.matches].some(
           (v) => v !== c && (!c || v.cupId !== c.id) && v.title.toLowerCase() === config.title.toLowerCase(),
@@ -820,7 +847,7 @@ function hubSubmit(f, x) {
       if (x.type === 'playoffs' && config.capacity < 4)
         throw Error('League playoffs require four or more teams.')
       if (config.points <= config.tie) throw Error('Win points must exceed tie points.')
-      if (config.pp > config.overs) throw Error('Powerplay exceeds match length.')
+      config.pp = Math.min(config.pp, config.overs)
       if (c) {
         if ((c.rounds.length || c.finished) && ['points', 'tie', 'qualify'].some((k) => c[k] !== config[k]))
           throw Error('Points and qualification are locked after approval.')
@@ -866,7 +893,8 @@ function hubSubmit(f, x) {
       if (x.winner === 'reset') delete m.decision
       else {
         if (+x.idx === D.active) {
-          if (!confirm('This closes the active fixture and clears live graphics. Continue?')) return
+          if (!(await confirmAction('This closes the active fixture and clears live graphics. Continue?')))
+            return
           clearAll(true)
           D.active = -1
         }

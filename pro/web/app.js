@@ -59,8 +59,43 @@ const titles = (t, sub, right = '') =>
 const modal = (title, html) => {
   dialog.innerHTML = `<div class="bar">${esc(title)}<div class=push></div>${btn('cancel', '', 'x', 'plain', 'Close')}</div><div class=pad>${html}</div>`
   icons()
-  dialog.showModal()
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = 0
+  dialog
+    .querySelector('input[type=text]:not([readonly]):not([disabled]),textarea')
+    ?.focus({ preventScroll: true })
 }
+// Keep validation and confirmations in the same renderer as the active editor.
+function showError(message) {
+  if (!dialog.open) return modal('Check details', '<p>' + esc(message) + '</p>' + btn('cancel', 'Close'))
+  let error = dialog.querySelector('[role=alert]')
+  if (!error) {
+    error = document.createElement('div')
+    error.className = 'warning'
+    error.setAttribute('role', 'alert')
+    dialog.querySelector('.pad').prepend(error)
+  }
+  error.textContent = message
+  error.scrollIntoView({ block: 'nearest' })
+}
+function confirmAction(message, accept = 'Continue') {
+  return new Promise((resolve) => {
+    const box = document.createElement('dialog')
+    box.id = 'confirmAction'
+    box.setAttribute('aria-label', 'Confirm action')
+    box.innerHTML = `<div class="pad"><p>${esc(message)}</p><div class="row"><div class="push"></div><button autofocus>Cancel</button><button class="primary" value="ok">${esc(accept)}</button></div></div>`
+    document.body.append(box)
+    box.onclick = (e) => {
+      if (e.target.tagName === 'BUTTON') box.close(e.target.value)
+    }
+    box.onclose = () => {
+      box.remove()
+      resolve(box.returnValue === 'ok')
+    }
+    box.showModal()
+  })
+}
+
 function toast(s) {
   let el = $('#toast')
   el.textContent = s
@@ -227,13 +262,13 @@ function seriesForm() {
           D.matches.findLast((m) => !m.demo && m.round === 'Group')?.title ||
           '',
         'text',
-        'required maxlength=55',
+        'maxlength=55',
       ) +
         row(
-          field('pool', 'Group letter or name', '', 'text', 'required maxlength=16 placeholder="A"'),
+          field('pool', 'Group letter or name', '', 'text', 'maxlength=16 placeholder="A"'),
           num('overs', 'Overs', M?.overs || 20, 1, 100),
         ) +
-        field('venue', 'Venue', M?.venue || '', 'text', 'required maxlength=65') +
+        field('venue', 'Venue (optional)', M?.venue || '', 'text', 'maxlength=65') +
         '<p>Select the teams in this group. Each pair will play once. Use the same tournament name for the next group.</p><div class="checks">' +
         eligible()
           .map(
@@ -257,7 +292,7 @@ function bracketForm() {
         '</h2><p>Seed the first round by points and net run rate. Later rounds use the winners of the previous round. Check every pairing before saving.</p>' +
         field('count', 'Qualifiers per group', 2, [1, 2, 4, 8]) +
         num('overs', 'Overs', M.overs, 1, 100) +
-        field('venue', 'Ground', M.venue, 'text', 'required maxlength=65'),
+        field('venue', 'Ground', M.venue, 'text', 'maxlength=65'),
       'Preview pairings',
     ),
   )
@@ -600,6 +635,7 @@ function matches() {
       row(
         go('Tournaments', 'Tournaments', 'trophy'),
         btn('schedule', 'Schedule group', 'calendar-days'),
+        btn('customMatch', 'Custom match', 'calendar-days'),
         btn('new', 'New match', 'plus', 'primary'),
       ),
     ) +
@@ -615,7 +651,7 @@ function matches() {
               (m.pending ? 'Scheduled' : s.done ? 'Innings break' : 'In progress')
             return panel(
               esc(m.title),
-              `<div class="match">${crest(s.bat)}${esc(s.bat.code)} <b>${s.score}</b><span>vs</span> ${esc(s.bowl.code)}${inn.length > 1 ? '<b>' + inn[0].score + '</b>' : ''}${crest(s.bowl)}</div><p>${esc(m.stage)} · ${esc(m.venue)} · ${m.overs} overs<br>${esc(result)}</p>` +
+              `<div class="match">${crest(s.bat)}${esc(s.bat.code)} <b>${s.score}</b><span>vs</span> ${esc(s.bowl.code)}${inn.length > 1 ? '<b>' + inn[0].score + '</b>' : ''}${crest(s.bowl)}</div><p>${esc(m.stage)}${m.venue ? ' · ' + esc(m.venue) : ''} · ${m.overs} overs<br>${esc(result)}</p>` +
                 `<div class="tools">${matchArchive ? '' : row(m.decision ? '' : j === D.active ? btn('setup', 'Match settings', 'settings') : btn('load:' + j, m.pending ? 'Start match' : 'Open match', 'arrow-right', 'primary'), m.cupId ? btn('cupOpen:' + m.cupId + ':Fixtures', 'Tournament', 'trophy') : btn('clone:' + j, 'Rematch', 'refresh-cw'))}${recordButtons('Match', j, matchArchive)}</div>`,
               (j === D.active ? '<span class="badge">ACTIVE</span>' : '') +
                 '<span class="sub">' +
@@ -667,6 +703,7 @@ function teams() {
                 btn('resetImg:team', 'Remove logo'),
                 '<div class=push></div>',
                 btn('editTeam', 'Team details', 'pencil'),
+                btn('playerNames', 'Player names', 'users'),
                 btn('addPlayer', 'Add player', 'plus'),
               ),
           rosterCup ? '' : recordButtons('Team', teamId, teamArchive),
@@ -833,7 +870,7 @@ function settings() {
           ) +
           '<p>Auto includes milestones and extras. Semi triggers boundaries and wickets. Manual waits for your cue.</p>',
       ),
-    )}${panel('Backup & restore', '<p>Save all teams, matches, photos, sponsors, themes and shortcuts. Restore only trusted CricCast backups. Restoration replaces this workspace.</p>' + row(btn('backup', 'Export backup', 'download'), `<label class=upload>${ico('upload')}Restore<input id=restore type=file accept=".json" hidden></label>`) + '<p>Photos and scores are local. A copy on another drive is recommended before every match.</p>')}</div>`
+    )}${panel('Backup & restore', `<p>Autosave is on. Close normally to resume this screen and supported drafts.</p><p>Local data folder</p><code style="overflow-wrap:anywhere;user-select:text">${esc(statusInfo.folder)}</code>` + '<p>Save all teams, matches, photos, sponsors, themes and shortcuts. Restore only trusted CricCast backups. Restoration replaces this workspace.</p>' + row(btn('backup', 'Export backup', 'download'), `<label class=upload>${ico('upload')}Restore<input id=restore type=file accept=".json" hidden></label>`) + '<p>Photos and scores are local. A copy on another drive is recommended before every match.</p>')}</div>`
   )
 }
 function render() {
@@ -990,6 +1027,90 @@ function moreDelivery(k = '') {
     ),
   )
 }
+function customMatchForm() {
+  const opts = eligible()
+    .map(([, name]) => `<option value="${esc(name)}"></option>`)
+    .join('')
+  modal(
+    'Custom match',
+    form(
+      'newMatch',
+      '<p>Type team names or pick saved teams. Leave a name blank for a new team with numbered players.</p>' +
+        `<datalist id="clubs">${opts}</datalist><input type="hidden" name="round" value="League">` +
+        row(
+          field('customA', 'Team A', '', 'text', 'list=clubs maxlength=28 placeholder="Team A"'),
+          field('customB', 'Team B', '', 'text', 'list=clubs maxlength=28 placeholder="Team B"'),
+        ) +
+        row(
+          num('overs', 'Overs', 10, 1, 100),
+          num('bpo', 'Balls per over', 6, 1, 12),
+          num('size', 'Players per new team', 11, 2, 11),
+        ) +
+        row(
+          field('title', 'Tournament (optional)', '', 'text', 'maxlength=55 placeholder="Standalone match"'),
+          field('stage', 'Fixture (optional)', '', 'text', 'maxlength=50 placeholder="Match 1"'),
+        ) +
+        field('venue', 'Venue (optional)', '', 'text', 'maxlength=65') +
+        field('later', 'After saving', 1, [
+          [1, 'Schedule for later'],
+          [0, 'Open toss and match settings now'],
+        ]) +
+        '<p>Set the toss and playing rules when you start. Add names from Teams → Player names.</p>',
+      'Create match',
+    ),
+  )
+}
+function namesForm(t) {
+  const locked = D.matches.some((m) => m.teams.includes(teamId) && (!m.pending || m.decision))
+  modal(
+    t.name + ' · Player names',
+    form(
+      'playerNames',
+      '<p>Enter or paste one name per line in playing order. Leave a line blank to keep that slot. Scores stay with the same slot.</p>' +
+        `<label class="field">Playing order<textarea name="players" rows="11" placeholder="Player 1&#10;Player 2&#10;Player 3"></textarea></label>` +
+        (locked
+          ? '<p>Squad size is fixed once a match starts. Names can still be updated.</p>'
+          : num('size', 'Playing squad size', t.players.length, 2, 11)),
+      'Save names',
+    ),
+  )
+  $('#playerNames textarea').value = t.players
+    .map((p) => (p.temporary ? '' : p.name))
+    .join('\n')
+    .trimEnd()
+}
+
+function teamForm(t, c = null) {
+  const pool = c?.draw.findIndex((g) => g.length === Math.min(...c.draw.map((a) => a.length)))
+  modal(
+    t ? 'Team details' : c ? 'New tournament team' : 'Add team',
+    form(
+      t ? 'editTeam' : 'team',
+      field('name', 'Team name', t?.name, 'text', 'required maxlength=28') +
+        row(
+          field('code', 'Short code (optional)', t?.code, 'text', 'maxlength=4 placeholder="Automatic"'),
+          field('color', 'Team color', t?.color || '#8844ff', 'color'),
+        ) +
+        (c
+          ? field(
+              'register',
+              'Register in',
+              pool,
+              c.draw.map((_, j) => [j, c.draw.length > 1 ? 'Group ' + Cups.label(j) : c.title]),
+            )
+          : '') +
+        (t
+          ? ''
+          : field('size', 'Playing squad size', 0, [
+              [0, 'Automatic · 11 if fewer than two names'],
+              ...Array.from({ length: 10 }, (_, j) => [j + 2, String(j + 2)]),
+            ]) +
+            '<label class="field">Player names (optional)<textarea name="players" rows="5" placeholder="One name per line"></textarea></label><p>Missing names use numbered slots. Add names later without changing the score.</p>'),
+      t ? 'Save changes' : c ? 'Create and register' : 'Add team',
+    ),
+  )
+}
+
 function matchForm(src, edit = false, startId = null) {
   if (!edit && !src?.cupId && startId === null && !readyTeams()) return
   const opts = D.teams.flatMap((t, j) =>
@@ -999,9 +1120,11 @@ function matchForm(src, edit = false, startId = null) {
     return toast('Restore both teams before scheduling a rematch.')
 
   let m = src || {
-    title: M?.cupId ? '' : matchFilter || M?.title || D.matches.at(-1)?.title || '',
+    title: D.cups.some((c) => c.title === matchFilter)
+      ? ''
+      : matchFilter || (M?.cupId || M?.demo ? '' : M?.title) || '',
     stage: 'Match ' + (D.matches.length + 1),
-    venue: M?.venue || '',
+    venue: M?.demo ? '' : M?.venue || '',
     teams: opts.slice(0, 2).map(([id]) => id),
     overs: 20,
     bpo: 6,
@@ -1019,7 +1142,7 @@ function matchForm(src, edit = false, startId = null) {
     form(
       edit ? 'editMatch' : 'newMatch',
       (startId !== null ? `<input type="hidden" name="startId" value="${startId}">` : '') +
-        field('title', 'Tournament', m.title, 'text', m.cupId ? 'readonly' : 'required maxlength=55') +
+        field('title', 'Tournament', m.title, 'text', m.cupId ? 'readonly' : 'maxlength=55') +
         row(
           field('round', 'Round', m.round || 'League', m.cupId ? [m.round] : Competition.rounds),
           field(
@@ -1036,9 +1159,9 @@ function matchForm(src, edit = false, startId = null) {
             'Fixture',
             m.stage,
             'text',
-            m.cupId && (m.stage === 'Super over' || m.ko) ? 'readonly' : 'required maxlength=50',
+            m.cupId && (m.stage === 'Super over' || m.ko) ? 'readonly' : 'maxlength=50',
           ),
-          field('venue', 'Venue', m.venue, 'text', 'required maxlength=65'),
+          field('venue', 'Venue (optional)', m.venue, 'text', 'maxlength=65'),
         ) +
         row(
           field('a', 'Team A', m.teams[0], opts, m.cupId || startId !== null ? 'disabled' : lock),
@@ -1152,7 +1275,7 @@ function switchMatch(j) {
   page = 'Studio'
   commit()
 }
-function act(id) {
+async function act(id) {
   let [a, k] = id.split(':'),
     j = +k,
     t = D.teams[teamId]
@@ -1372,7 +1495,7 @@ function act(id) {
       )
     }
     case 'closeInn':
-      if (!confirm('Close this innings and calculate the result?')) return
+      if (!(await confirmAction('Close this innings and calculate the result?'))) return
       I.closed = true
       break
     case 'backInn':
@@ -1382,8 +1505,10 @@ function act(id) {
       return matchForm({ ...M, overs: 1, limit: 1, pp: 0, stage: 'Super over' })
     case 'setup':
       return matchForm(M, true)
+    case 'customMatch':
+      return customMatchForm()
     case 'new':
-      return matchForm()
+      return eligible().length < 2 ? customMatchForm() : matchForm()
     case 'clone':
       if (D.matches[j].cupId) return hubAction('cupOpen:' + D.matches[j].cupId + ':Fixtures')
       return matchForm({ ...D.matches[j], stage: 'Match ' + (D.matches.length + 1) })
@@ -1398,37 +1523,33 @@ function act(id) {
         teamId = j
         return render()
       }
-    case 'editTeam': {
-      let x = a === 'team' ? { name: '', code: '', color: '#8844ff' } : t
-      return modal(
-        a === 'team' ? 'Add team' : 'Team details',
-        form(
-          a,
-          field('name', 'Team name', x.name, 'text', 'required maxlength=28') +
-            row(
-              field('code', 'Short code', x.code, 'text', 'required maxlength=4'),
-              field('color', 'Team color', x.color, 'color'),
-            ) +
-            (a === 'team'
-              ? '<label class="field">Playing squad • one name per line<textarea required name="players" rows="9" placeholder="Enter 2–11 names"></textarea></label>'
-              : ''),
-        ),
-      )
-    }
+    case 'editTeam':
+      return teamForm(a === 'team' ? null : t)
+    case 'playerNames':
+      return namesForm(t)
     case 'addPlayer':
     case 'editPlayer': {
       editing = k == null ? -1 : j
-      let p = t.players[j] || { name: '', no: t.players.length + 1, role: 'Batter' }
+      if (editing < 0) editing = t.players.findIndex((p) => p.temporary)
+      let p = t.players[editing] || { name: '', no: t.players.length + 1, role: 'Batter' }
       return modal(
         'Player details',
         form(
           'player',
-          field('name', 'Display name', p.name, 'text', 'required maxlength=35') +
+          field(
+            'name',
+            'Display name',
+            p.temporary ? '' : p.name,
+            'text',
+            'maxlength=35 placeholder="Player name (optional)"',
+          ) +
             row(
               num('no', 'Shirt number', p.no, 0, 999),
               field('role', 'Role', p.role, ['Batter', 'Bowler', 'All-rounder', 'Wicketkeeper', 'Captain']),
             ) +
-            (editing >= 0 ? row(file('p' + j, 'Import photo'), btn('resetImg:p' + j, 'Remove photo')) : ''),
+            (editing >= 0
+              ? row(file('p' + editing, 'Import photo'), btn('resetImg:p' + editing, 'Remove photo'))
+              : ''),
         ),
       )
     }
@@ -1469,7 +1590,7 @@ function act(id) {
       D.style.theme = k
       break
     case 'delS':
-      if (!confirm('Remove this sponsor?')) return
+      if (!(await confirmAction('Remove this sponsor?'))) return
       D.sponsors.splice(j, 1)
       break
     case 'ip':
@@ -1496,7 +1617,7 @@ function act(id) {
         JSON.stringify({ type: 'CricCast shortcut map', keys: D.keys, quick: D.quick || initialDeck }),
       )
     case 'reset':
-      if (!confirm('Reset all keyboard shortcuts?')) return
+      if (!(await confirmAction('Reset all keyboard shortcuts?'))) return
       D.keys = {}
       break
     case 'backup':
@@ -1512,13 +1633,15 @@ function act(id) {
   update()
 }
 
-function submit(f) {
+async function submit(f) {
   const x = Object.fromEntries(new FormData(f)),
     t = D.teams[teamId]
   let { name, role, code } = x
   if (f.id.startsWith('cup')) return hubSubmit(f, x)
   switch (f.id) {
     case 'schedule': {
+      x.title = x.title.trim() || Competition.newTitle(D, 'Tournament')
+      x.pool = x.pool.trim() || 'A'
       if (D.cups.some((c) => c.title === x.title.trim()))
         throw Error('Schedule managed fixtures in Tournaments.')
       const matches = Competition.fixtures(D, {
@@ -1597,7 +1720,12 @@ function submit(f) {
     case 'line':
       if (x.x == null || x.y == null || x.z == null || x.x === x.y)
         throw Error('Select two different batters and a bowler.')
-      if (M.limit && S.bowlers[x.z].b >= M.limit * M.bpo && !confirm('Override the bowler limit?')) return
+      if (
+        M.limit &&
+        S.bowlers[x.z].b >= M.limit * M.bpo &&
+        !(await confirmAction('Override the bowler limit?'))
+      )
+        return
       return deliver({ set: [+x.x, +x.y, +x.z] })
     case 'retire':
       if (!x.next) throw Error('No eligible batter')
@@ -1616,7 +1744,7 @@ function submit(f) {
       I.target = +x.target
       break
     case 'chase':
-      if (!S.done && !confirm('End the first innings now?')) return
+      if (!S.done && !(await confirmAction('End the first innings now?'))) return
       M.innings.push(newInnings(1 - I.bat, +x.target))
       D.selected = [1 - I.bat, 0]
       clearAll()
@@ -1625,10 +1753,34 @@ function submit(f) {
       return lineDialog()
     case 'newMatch':
     case 'editMatch': {
+      const quick = x.customA != null
+      const sides = quick ? Competition.customSides(D.teams, [x.customA, x.customB], +x.size) : null
+      if (quick) {
+        const n = +x.overs
+        Object.assign(x, {
+          toss: 0,
+          choice: 'Bat',
+          free: 1,
+          pp: n === 20 ? 6 : Math.ceil(n / 5),
+          limit: Math.ceil(n / 5),
+          wide: 1,
+          nb: 1,
+        })
+      }
+      x.title = x.title.trim() || (f.id === 'editMatch' ? M.title : Competition.newTitle(D, 'Match'))
+      x.stage =
+        x.stage.trim() ||
+        (f.id === 'editMatch' ? M.stage : quick ? 'Match 1' : 'Match ' + (D.matches.length + 1))
+      if (quick && x.stage === 'Super over')
+        throw Error('Use a different fixture name. Super over is reserved.')
       let edit = f.id === 'editMatch',
         toss = +(x.toss ?? M?.toss ?? 0),
         choice = x.choice ?? M?.choice ?? 'Bat',
-        teams = x.a != null ? [+x.a, +x.b] : (x.startId != null ? D.matches[+x.startId] : M).teams
+        teams = quick
+          ? sides.ids
+          : x.a != null
+            ? [+x.a, +x.b]
+            : (x.startId != null ? D.matches[+x.startId] : M).teams
       const old = edit ? M : x.startId != null ? D.matches[+x.startId] : x.stage === 'Super over' ? M : null
       if (D.cups.some((c) => c.title === x.title.trim() && c.id !== old?.cupId))
         throw Error('Schedule managed fixtures in Tournaments.')
@@ -1643,9 +1795,7 @@ function submit(f) {
               .trim()
               .toUpperCase()
           : ''
-      if (!x.title.trim() || !x.stage.trim() || !x.venue.trim())
-        throw Error('Enter tournament, fixture and venue.')
-      if (x.round === 'Group' && !pool) throw Error('Enter a group name.')
+      if (x.round === 'Group' && !pool) pool = 'A'
       if (
         pool &&
         x.stage !== 'Super over' &&
@@ -1682,6 +1832,22 @@ function submit(f) {
       }
       for (let k of ['overs', 'bpo', 'pp', 'limit', 'nb', 'wide']) m[k] = +x[k]
       m.pp = Math.min(m.overs, m.pp)
+      if (quick) {
+        delete m.startedAt
+        m.pending = true
+        const staged = [...D.teams, ...sides.added]
+        calc(m, m.innings[0], staged)
+        D.teams.push(...sides.added)
+        const id = D.matches.push(m) - 1
+        matchArchive = false
+        matchFilter = ''
+        dialog.close()
+        page = 'Matches'
+        main.scrollTop = 0
+        commit()
+        if (+x.later === 0) return matchForm(m, false, id)
+        return toast('Match scheduled. Choose Start match when ready.')
+      }
       for (let i of m.innings) calc(m, i, D.teams)
       if (edit && M.demo) m.demo = true
       if (edit) D.matches[D.active] = m
@@ -1694,31 +1860,48 @@ function submit(f) {
     }
     case 'team':
     case 'editTeam': {
-      code = code.trim().toUpperCase()
+      const add = f.id === 'team'
+      name = name.trim()
+      const cupId = add ? undefined : t.cupId
+      const others = D.teams.filter((other, j) => other.cupId === cupId && (add || j !== teamId))
+      const c = x.register != null ? getCup() : null
+      code =
+        code.trim().toUpperCase() ||
+        Competition.teamCode(c ? [...others, ...c.draw.flat().map((i) => D.teams[i])] : others, name)
       if (
-        !code ||
-        !name.trim() ||
-        D.teams.some(
-          (a, j) =>
-            a.cupId === (f.id === 'team' ? undefined : t?.cupId) &&
-            (f.id === 'team' || teamId !== j) &&
-            (a.code === code || a.name === name),
-        )
+        !name ||
+        others.some((other) => other.code === code || other.name.toLowerCase() === name.toLowerCase())
       )
-        throw Error('Use a unique name and code.')
-      let obj = { name, code, color: x.color }
-      if (f.id === 'team') {
-        let players = x.players
-          .split('\n')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((name, j) => ({ name: name.slice(0, 35), role: 'Batter', no: j + 1, photo: '' }))
-        if (players.length < 2 || players.length > 11) throw Error('Enter 2 to 11 players.')
-        teamArchive = false
-        teamId = D.teams.push({ ...obj, players }) - 1
+        throw Error('Use a unique team name and short code.')
+      const obj = { name, code, color: x.color }
+      if (add) {
+        const players = Competition.squad(x.players, x.size)
+        const id = D.teams.push({ ...obj, players }) - 1
+        if (c) {
+          try {
+            Cups.addTeam(D, c, id, +x.register)
+          } catch (e) {
+            D.teams.pop()
+            throw e
+          }
+        } else {
+          teamArchive = false
+          teamId = id
+        }
       } else Object.assign(t, obj)
       break
     }
+    case 'playerNames': {
+      if (
+        x.size &&
+        +x.size !== t.players.length &&
+        D.matches.some((m) => m.teams.includes(teamId) && (!m.pending || m.decision))
+      )
+        throw Error('Squad size is locked after play starts.')
+      t.players = Competition.squad(x.players, x.size, t.players)
+      break
+    }
+
     case 'player':
       if (editing < 0 && t.players.length >= 11)
         throw Error('This squad already has 11 players. Edit a player instead.')
@@ -1727,7 +1910,15 @@ function submit(f) {
         D.matches.some((m) => m.teams.includes(teamId) && m.innings.some((i) => i.balls.length))
       )
         throw Error('Squad size is locked after play begins. Create a new team for a different roster.')
-      t.players[editing < 0 ? t.players.length : editing] = { ...t.players[editing], name, role, no: +x.no }
+      const slot = editing < 0 ? t.players.length : editing
+      const original = t.players[slot]
+      t.players[slot] = {
+        ...original,
+        name: name.trim() || original?.name || 'Player ' + (slot + 1),
+        temporary: !name.trim() && (!original || !!original.temporary),
+        role,
+        no: +x.no,
+      }
       break
     case 'pick':
       D.selected = x.who.split('-').map(Number)
@@ -1783,6 +1974,15 @@ document.onchange = async (e) => {
     matchFilter = el.value
     return render()
   }
+  if (el.name === 'format' && !+el.value) {
+    el.form.elements.overs.focus()
+    el.form.elements.overs.select()
+  }
+  if (el.name === 'overs' && el.validity.valid && el.form?.elements.format) {
+    const fields = el.form.elements
+    fields.format.value = [5, 10, 20, 50].includes(+el.value) ? el.value : 0
+    if (+fields.pp.value > +el.value) fields.pp.value = el.value
+  }
   if (el.name === 'format' && +el.value) {
     let n = +el.value
     for (let [k, v] of Object.entries({
@@ -1813,7 +2013,7 @@ document.onchange = async (e) => {
         .map((k) => o.keys[k] ?? defaults[k])
         .filter(Boolean)
       if (keys.length !== new Set(keys).size) throw Error('Shortcut conflict in profile')
-      if (confirm('Replace current shortcuts and quick graphics?')) {
+      if (await confirmAction('Replace current shortcuts and quick graphics?')) {
         D.keys = o.keys
         D.quick = o.quick
         commit()
@@ -1831,8 +2031,9 @@ document.onchange = async (e) => {
       )
         throw Error('Invalid backup')
       for (let m of b.state.matches) for (let i of m.innings) calc(m, i, b.state.teams)
-      if (!confirm('Replace all matches, teams and settings from this backup?')) return
+      if (!(await confirmAction('Replace all matches, teams and settings from this backup?'))) return
       D = b.state
+      delete D.resume
       hubId = rosterCup = null
       teamArchive = matchArchive = false
       matchFilter = ''
@@ -1861,7 +2062,7 @@ document.onchange = async (e) => {
       return toast('Selection changed. Please import the image again.')
     setImg(slot, url)
   } catch (e) {
-    alert(e.message)
+    showError(e.message)
   }
 }
 function run(id) {
@@ -1871,9 +2072,9 @@ function run(id) {
       lastPress = Date.now()
     }
     let res = act(id)
-    if (res?.catch) res.catch((e) => toast(e.message))
+    if (res?.catch) res.catch((e) => showError(e.message))
   } catch (e) {
-    alert(e.message)
+    showError(e.message)
   }
 }
 document.onclick = (e) => {
@@ -1883,16 +2084,16 @@ document.onclick = (e) => {
     run(b.dataset.a)
   }
 }
-document.onsubmit = (e) => {
+document.onsubmit = async (e) => {
   e.preventDefault()
   try {
-    submit(e.target)
+    await submit(e.target)
   } catch (e) {
-    alert(e.message)
+    showError(e.message)
   }
 }
-document.onkeydown = (e) => {
-  if (!D || e.repeat || e.isComposing) return
+document.onkeydown = async (e) => {
+  if (!D || e.repeat || e.isComposing || $('dialog:not(:first-of-type)[open]')) return
   let k = combo(e)
   if (!armed && k === key('panic') && !e.target.closest('input,textarea,select')) {
     e.preventDefault()
@@ -1903,7 +2104,7 @@ document.onkeydown = (e) => {
     e.preventDefault()
     if (!k) return
     let found = Object.keys(names).find((id) => key(id) === k && id !== armed)
-    if (found && !confirm(k + ' is assigned to ' + names[found] + '. Reassign it?')) return
+    if (found && !(await confirmAction(k + ' is assigned to ' + names[found] + '. Reassign it?'))) return
     if (found) D.keys[found] = ''
     D.keys[armed] = k
     armed = ''
@@ -1944,16 +2145,221 @@ async function ping() {
   }
   health()
 }
+// Keep drafts separate from submitted data. Rebuild known editors, never replay a saved action.
+function workspaceView() {
+  const editor = dialog.open && dialog.querySelector('form')
+  const forms = [...document.forms]
+    .filter((f) => f.id && (!dialog.contains(f) || dialog.open))
+    .map((f) => ({
+      id: f.id,
+      fields: [...f.elements]
+        .filter((el) => el.name && el.type !== 'file')
+        .map((el) => ({
+          name: el.name,
+          value: el.value,
+          checked: el.checked,
+        })),
+    }))
+  return {
+    page,
+    teamArchive,
+    teamId,
+    rosterCup,
+    matchArchive,
+    matchFilter,
+    poolView,
+    hubId,
+    hubTab,
+    cupArchive,
+    cueIndex,
+    featuredKey,
+    filter,
+    preview,
+    tab,
+    scroll: main.scrollTop,
+    editor: editor?.id,
+    editing,
+    forms,
+    focus: document.activeElement?.name,
+    caret: document.activeElement?.selectionStart,
+    dialogScroll: dialog.scrollTop,
+  }
+}
+function restoreView(v) {
+  if (!v || !Object.hasOwn(nav, v.page)) return
+  page = v.page
+  teamArchive = !!v.teamArchive
+  if (D.teams[v.teamId]) teamId = v.teamId
+  rosterCup = D.cups.find((c) => c.id === v.rosterCup)?.id || null
+  matchArchive = !!v.matchArchive
+  matchFilter = v.matchFilter || ''
+  poolView = v.poolView ?? null
+  hubId = D.cups.find((c) => c.id === v.hubId)?.id || null
+  if (cupTabs.includes(v.hubTab)) hubTab = v.hubTab
+  cupArchive = !!v.cupArchive
+  cueIndex = Number(v.cueIndex) || 0
+  featuredKey = v.featuredKey || ''
+  if (Object.hasOwn(family, v.filter)) filter = v.filter
+  if (Object.values(family).flat().includes(v.preview) && group(v.preview) !== 'Events') preview = v.preview
+  if (statusInfo.ips[v.tab]) tab = v.tab
+}
+async function restoreDraft(v) {
+  if (!Array.isArray(v?.forms)) return
+  const c = getCup(),
+    t = D.teams[teamId]
+  const fields = v.forms.find((f) => f.id === v.editor)?.fields || []
+  const value = (name) => fields.find((x) => x.name === name)?.value
+  main.scrollTop = v.scroll || 0
+  switch (v.editor) {
+    case 'team':
+      teamForm(null, value('register') != null ? c : null)
+      break
+    case 'editTeam':
+      if (t) teamForm(t)
+      break
+    case 'playerNames':
+      if (t) namesForm(t)
+      break
+    case 'player':
+      if (t) await act(v.editing < 0 ? 'addPlayer' : 'editPlayer:' + Number(v.editing))
+      break
+    case 'newMatch': {
+      const start = value('startId')
+      if (value('customA') != null) customMatchForm()
+      else if (start != null && D.matches[+start]?.pending) matchForm(D.matches[+start], false, +start)
+      else if (start == null && value('stage') === 'Super over' && M) await act('super')
+      else if (start == null) matchForm()
+      break
+    }
+    case 'editMatch':
+      if (M) matchForm(M, true)
+      break
+    case 'schedule':
+      seriesForm()
+      break
+    case 'cupCreate':
+      cupForm()
+      break
+    case 'cupSetup':
+      if (c) cupForm(c)
+      break
+    case 'cupFixture':
+      if (c) fixtureForm(c, Competition.report(D, c.title), Number(value('idx')))
+      break
+    case 'deck':
+    case 'pick':
+    case 'retire':
+      if (M) await act(v.editor)
+      break
+    case 'cupAwards':
+    case 'cupSponsors':
+      if (c) await hubAction(v.editor)
+      break
+    case 'qualify':
+      if (M) bracketForm()
+      break
+    case 'cupRound':
+    case 'cupFinish':
+      if (c) advanceForm(c, Competition.report(D, c.title))
+      break
+    case 'cupResult':
+      if (c && D.matches[+value('idx')]?.cupId === c.id) await hubAction('cupResult:' + Number(value('idx')))
+      break
+    case 'line':
+      if (M) lineDialog(S.newOver)
+      break
+    case 'delivery':
+      if (M) moreDelivery(value('out') ? 'W' : value('kind'))
+      break
+    case 'correction':
+      if (I?.balls[v.editing]) await act('edit:' + Number(v.editing))
+      break
+    case 'target':
+    case 'chase':
+      if (M) innings()
+      break
+  }
+  for (const f of document.forms) {
+    const saved = v.forms.find((item) => item.id === f.id)
+    if (!saved) continue
+    if (f.id === 'cupFixture' && f.elements.group) {
+      const group = f.elements.group
+      group.value = value('group')
+      group.onchange()
+    }
+    for (const el of f.elements) {
+      if (!el.name || el.type === 'file' || el.type === 'hidden' || el.disabled || el.readOnly) continue
+      const checkbox = el.type === 'checkbox'
+      const field = saved.fields.find((x) => x.name === el.name && (!checkbox || x.value === el.value))
+      if (!field) continue
+      if (checkbox) el.checked = field.checked
+      else if (!el.options || [...el.options].some((opt) => opt.value === field.value)) el.value = field.value
+      if (f.id === 'cupCreate' && el.name === 'type') el.onchange?.({ target: el })
+    }
+  }
+  if (dialog.open) dialog.scrollTop = v.dialogScroll || 0
+  if (v.focus) {
+    const el = [...(dialog.open ? dialog : main).querySelectorAll('input,textarea,select')].find(
+      (el) => el.name === v.focus,
+    )
+    el?.focus({ preventScroll: true })
+    if (el && el.selectionStart != null && v.caret != null) el.setSelectionRange(v.caret, v.caret)
+  }
+}
+async function prepareClose() {
+  if (!D || failed) throw Error('The workspace is not saved.')
+  if ($('#confirmAction')) return false
+  if (
+    !(await confirmAction(
+      'Save this workspace and exit CricCast Pro? Live outputs will disconnect.',
+      'Save & exit',
+    ))
+  )
+    return false
+  const snapshot = workspaceView()
+  const cover = document.createElement('dialog')
+  cover.innerHTML = '<div class=pad>Saving workspace…</div>'
+  document.body.append(cover)
+  cover.showModal()
+  cover.oncancel = (e) => e.preventDefault()
+  try {
+    await serial
+    if (failed) return false
+    D.resume = snapshot
+    save()
+    await serial
+    return !failed
+  } finally {
+    if (D) delete D.resume
+    cover.close()
+    cover.remove()
+  }
+}
+
 async function boot() {
   let a = await api('state')
   rev = a.rev
   D = a.state || example()
-  D.special = null
-  D.queue = []
-  D.card = ''
-  D.until = 0
+  D.cups ??= []
+  let viewState = D.resume
+  delete D.resume
+  const reloadKey = 'studio-view-' + token
+  try {
+    const reload = sessionStorage.getItem(reloadKey)
+    if (reload) viewState = JSON.parse(reload)
+    sessionStorage.removeItem(reloadKey)
+  } catch {}
   await ping()
+  restoreView(viewState)
   commit()
+  try {
+    await restoreDraft(viewState)
+  } catch {
+    toast('Workspace restored. Reopen the editor to continue.')
+  }
+  window.addEventListener('pagehide', () => {
+    if (!failed) sessionStorage.setItem(reloadKey, JSON.stringify(workspaceView()))
+  })
   setInterval(ping, 2200)
   setInterval(() => {
     let now = Date.now()

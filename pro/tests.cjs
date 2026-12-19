@@ -422,7 +422,7 @@ test('Invalid changes leave the schedule intact and live or settled games are lo
     { b: c.draw[1][0] },
     { b: 999 },
     { stage: 'Super over' },
-    { venue: ' ' },
+    { venue: 'V'.repeat(66) },
     { overs: 0 },
     { overs: 1.5 },
     { when: '2027-02-30T12:00' },
@@ -494,4 +494,70 @@ test('Custom leagues allow repeat opponents and single or double league champion
     else if (type === 'manual') assert.equal(p.name, 'Final')
     else assert.equal(p.champion, g[0])
   }
+})
+
+const { squad, teamCode, customSides, newTitle } = require('./web/competition')
+test('Blank and partial squad lists keep valid slots and small-sided cricket rules', () => {
+  assert.equal(squad().length, 11)
+  assert.equal(squad('Theo').length, 11)
+  assert.equal(squad('A\nB\nC').length, 3)
+  assert.equal(squad('A\nB', 7).length, 7)
+  assert.equal(squad('A\n\nB', 8)[1].name, 'Player 2')
+  assert.throws(() => squad('', 1))
+  assert.throws(() => squad('', 12))
+  assert.throws(() => squad('A\nB\nC', 2))
+  assert.throws(() => squad('', 2, squad('A\nB\nC')))
+})
+test('Replacing numbered slots keeps scores, player metadata and tournament statistics', () => {
+  const { d, c } = managed('manual', 2)
+  const [a, b] = c.draw[0]
+  for (const id of [a, b]) d.teams[id].players = squad('', 8)
+  const m = Cups.saveFixture(d, c, -1, fixtureInput([a, b], { stage: '', venue: '' }))
+  assert.equal(m.stage, 'Match 1')
+  assert.equal(m.venue, '')
+  play(m)
+  const side = d.teams[a]
+  side.players[0].photo = 'sample0'
+  side.players[0].no = 88
+  const before = structuredClone(m)
+  side.players = squad('Abhi\n\nDevi', 0, side.players)
+  const stats = calc(m, m.innings[0], d.teams)
+  assert.equal(stats.maxWickets, 7)
+  assert.equal(stats.batters[0].r, 4)
+  assert.equal(stats.batters[0].name, 'Abhi')
+  assert.equal(side.players[0].photo, 'sample0')
+  assert.equal(side.players[0].no, 88)
+  assert.equal(side.players[1].temporary, true)
+  assert.equal(side.players[2].name, 'Devi')
+  assert.equal(report(d, c.title).players.get(a + ':0').r, 4)
+  assert.deepEqual(m, before)
+})
+test('Custom matches can start empty, reuse a saved team and avoid duplicate codes', () => {
+  const { ids, added } = customSides([], ['', ''], 11)
+  assert.deepEqual(ids, [0, 1])
+  assert.notEqual(added[0].code, added[1].code)
+  const more = customSides(added, ['team a', 'Team Alpha'], 6)
+  assert.deepEqual(more.ids, [0, 2])
+  assert.equal(more.added.length, 1)
+  assert.equal(more.added[0].players.length, 6)
+  assert.equal(new Set([...added, ...more.added].map((t) => t.code)).size, 3)
+  assert.throws(() => customSides(added, ['Team B', 'team b'], 11))
+  assert.throws(() => customSides(added, ['New', 'new'], 11))
+  assert.equal(added.length, 2)
+  assert.equal(
+    newTitle({ cups: [{ title: 'Match 1' }], matches: [{ title: 'Match 2' }] }, 'Match'),
+    'Match 3',
+  )
+  assert.equal(teamCode([], 'West Coast'), 'WC')
+})
+test('Empty ground is supported in generated and edited schedules', () => {
+  const { d, c } = managed()
+  c.venue = ''
+  d.matches.push(...Cups.schedule(d, c))
+  assert.equal(d.matches.length, 12)
+  const m = d.matches[0],
+    stage = m.stage
+  Cups.saveFixture(d, c, 0, fixtureInput(m.teams, { stage: '', venue: '' }))
+  assert.equal(m.stage, stage)
+  assert.equal(m.venue, '')
 })

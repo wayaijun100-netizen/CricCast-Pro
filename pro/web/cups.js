@@ -80,13 +80,16 @@ const Cups = ((competition, innings) => {
     if (add ? !canSchedule(c) : !Number.isInteger(index) || !canEdit(d, c, m))
       throw Error('Only unplayed fixtures in the current stage can be edited.')
     const teams = [input.a, input.b].map((id) => (id === '' || id == null ? NaN : Number(id)))
-    const stage = input.stage.trim(),
+    const stage =
+        input.stage.trim() ||
+        m?.stage ||
+        'Match ' + (d.matches.filter((game) => game.cupId === c.id).length + 1),
       venue = input.venue.trim(),
       overs = Number(input.overs)
     const when = input.when || ''
     if (!stage || stage.length > 50 || stage.toLowerCase() === 'super over')
       throw Error('Enter a fixture name up to 50 characters. Super over is reserved.')
-    if (!venue || venue.length > 65) throw Error('Enter a venue up to 65 characters.')
+    if (venue.length > 65) throw Error('Enter a venue up to 65 characters.')
     if (!Number.isInteger(overs) || overs < 1 || overs > 100) throw Error('Use 1 to 100 overs.')
     if (
       when &&

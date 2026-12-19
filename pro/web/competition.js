@@ -43,6 +43,77 @@ const Competition = (({ calc, rate, newInnings }) => {
     if (remove) items.splice(index, 1)
     else item.archived = operation === 'archive'
   }
+  function squad(text = '', size = 0, existing = []) {
+    const names = text
+      .replace(/[\r]/g, '')
+      .trimEnd()
+      .split('\n')
+      .map((s) => s.trim())
+    const count = Number(size) || existing.length || (names.length < 2 ? 11 : names.length)
+    if (!Number.isInteger(count) || count < 2 || count > 11 || names.length > count)
+      throw Error('Choose 2 to 11 slots and enter at most one name per slot.')
+    if (names.some((name) => name.length > 35)) throw Error('Use up to 35 characters per player name.')
+    if (existing.slice(count).some((p) => !p.temporary || p.photo))
+      throw Error('Only unused numbered slots can be removed.')
+    return Array.from({ length: count }, (_, j) => {
+      const p = existing[j] || {
+        name: 'Player ' + (j + 1),
+        temporary: true,
+        role: 'Batter',
+        no: j + 1,
+        photo: '',
+      }
+      return names[j] ? { ...p, name: names[j], temporary: false } : p
+    })
+  }
+
+  function teamCode(teams, name) {
+    const words = name.toUpperCase().match(/[\p{L}\p{N}]+/gu) || ['TEAM']
+    const base = (words.length > 1 ? words.map((w) => Array.from(w)[0]).join('') : words[0]).slice(0, 3)
+    let code = base,
+      n = 2
+    const used = new Set(teams.map((t) => t.code))
+    while (used.has(code)) {
+      const suffix = String(n++)
+      code = base.slice(0, Math.max(0, 4 - suffix.length)) + suffix
+    }
+    return code
+  }
+  // Stage new teams until every match field has passed validation.
+  function customSides(teams, names, size) {
+    const added = []
+    const ids = names.map((value, j) => {
+      const all = [...teams, ...added]
+      const find = (name) => all.findIndex((t) => !t.cupId && t.name.toLowerCase() === name.toLowerCase())
+      let name = value.trim()
+      if (!name) {
+        const base = j ? 'Team B' : 'Team A'
+        name = base
+        for (let n = 2; find(name) >= 0; n++) name = base + ' ' + n
+      }
+      const id = find(name)
+      if (id >= 0) {
+        if (all[id].archived) throw Error('Restore ' + name + ' in Teams or choose another name.')
+        return id
+      }
+      added.push({
+        name,
+        code: teamCode(all, name),
+        color: j ? '#078bb6' : '#8844ff',
+        players: squad('', size),
+      })
+      return all.length
+    })
+    if (ids[0] === ids[1]) throw Error('Select two different teams.')
+    return { ids, added }
+  }
+  function newTitle(d, prefix) {
+    const used = new Set([...d.matches, ...d.cups].map((m) => m.title.toLowerCase()))
+    let n = 1
+    while (used.has((prefix + ' ' + n).toLowerCase())) n++
+    return prefix + ' ' + n
+  }
+
   function fixtures(state, { title, venue, overs, pool, teams }) {
     pool = pool
       .trim()
@@ -50,8 +121,8 @@ const Competition = (({ calc, rate, newInnings }) => {
       .trim()
       .toUpperCase()
     title = title.trim()
-    if (!pool || !title || !venue.trim() || !Number.isInteger(overs) || overs < 1 || overs > 100)
-      throw Error('Enter a tournament, group, ground and overs.')
+    if (!pool || !title || !Number.isInteger(overs) || overs < 1 || overs > 100)
+      throw Error('Enter a tournament, group and overs.')
     if (
       teams.length < 2 ||
       new Set(teams).size !== teams.length ||
@@ -374,6 +445,6 @@ const Competition = (({ calc, rate, newInnings }) => {
       ids = ids.slice(0, ids.length / 2).flatMap((x, j) => [x, ids.at(-1 - j)])
     return { round, pairs: Array.from({ length: ids.length / 2 }, (_, j) => ids.slice(j * 2, j * 2 + 2)) }
   }
-  return { rounds, fixtures, report, nextRound, alter, poolOf }
+  return { squad, teamCode, customSides, newTitle, rounds, fixtures, report, nextRound, alter, poolOf }
 })(typeof module === 'undefined' ? { calc, rate, newInnings } : require('./engine'))
 if (typeof module !== 'undefined') module.exports = Competition

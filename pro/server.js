@@ -88,6 +88,7 @@ exports.start = async function (dir, port = 5050) {
       r.setHeader('Content-Type', 'application/json')
       if (p === '/status')
         return send(r, {
+          folder: dir,
           peers: peers.size,
           ips: Object.values(os.networkInterfaces())
             .flat()

@@ -16,6 +16,16 @@ Score a cricket match on one PC and send animated, transparent overlays to a sec
 
 Other formats include straight knockout with byes, direct semifinals, single and double leagues, a league with qualifier and eliminator playoffs, and manual league fixtures followed by knockouts. A league-only event crowns its top-ranked team. A tie on points and NRR requires an operator decision. Previously saved groups remain accessible in Matches and Stats.
 
+## Custom matches and session restore
+
+- **Matches → Custom match** works with an empty team library. Type team names, choose existing teams or leave both names blank. Set overs and squad size. Schedule the game or continue straight to toss settings.
+- **Teams → Add team** accepts just a team name. Short codes are automatic. Leave the player list empty to use numbered slots. Choose the correct squad size before starting, as it affects wickets.
+- **Teams → Player names** lets you paste names later, one per line. Use the existing slot order to keep runs, wickets and photos with the right people. For registered squads use **Tournaments → Teams → Squad → Player names**.
+- **Tournaments → Teams → New team** creates and registers a team. Venues are optional. Short custom formats work even when the previous powerplay was longer than the match.
+- Errors and confirmations stay inside the app to keep text fields responsive.
+- Close the desktop window and choose **Save & exit**. Reopening restores the score, active page, tournament tab, held graphics and supported drafts, including match, fixture and player forms. Timed graphics expire on schedule. Confirmations and file selections are not replayed.
+- Find the local data folder under **Settings → Backup & restore**. Saved scores are in studio.json and uploaded assets are in media. Export a backup before installing. Closing the app disconnects live outputs until it restarts.
+
 ## Custom tournament fixtures
 
 Open **Tournaments → your tournament → Fixtures**.
