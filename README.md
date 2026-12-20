@@ -1,10 +1,10 @@
-# CricCast Pro 2.4.0 · Padne Broadcast
+# CricCast Pro 2.4.1 · Padne Broadcast
 
 This edition of CricCast follows [Star of Padne](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches). The organizer has sole control of the schedule, scoring and results. This branch has no match editor, run buttons, local points controls or score-changing hotkeys. CricCast draws its own graphics from published figures.
 
-![CricCast Pro 2.4.0 showing the Current tab and the scorebar for the Malabar GS Pedena match](docs/CricCast-Studio.png)
+![CricCast Pro 2.4.1 showing the Current tab and the scorebar for the Malabar GS Pedena match](docs/CricCast-Studio.png)
 
-[Download the Windows x64 installer](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/download/v2.4.0-padne/CricCast-Pro-2.4.0-Padne-Broadcast-x64.exe) · [View the broadcast gallery](#broadcast-gallery)
+[Download the Windows x64 installer](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/download/v2.4.1-padne/CricCast-Pro-2.4.1-Padne-Broadcast-x64.exe) · [View the broadcast gallery](#broadcast-gallery)
 
 This is the unsigned Padne tournament edition. After upgrading, refresh the vMix browser input once to load the new graphics.
 
@@ -14,7 +14,7 @@ This is the unsigned Padne tournament edition. After upgrading, refresh the vMix
 2. In **Output**, choose the Ethernet address and your CricCast theme. Click **Copy vMix URL**. On the streaming PC choose **Add Input → Web Browser**, paste the address ending in `/padne-live` and set **1920 × 1080**. The stadium background is only on the operator monitor. The browser source is transparent.
 3. **Match day** checks for new live matches roughly every 13 seconds and for upcoming and past matches about once per minute. Use the refresh button for an earlier check. **Show live** selects an active match. **Find by link** accepts a modern-edge link or the numeric match ID. An archived link opens the scorecard. A match must be published by the organizer to supply live figures. No scheduled time switches the output.
 4. The monitor marked **Preview only** stays private. The **Current** tab offers a recorded scorebar test between games. **Show** sends the chosen graphic to vMix. **Return to score** restores the connected game, which continues updating while a result is displayed. **Clear all** hides the output. Check your vMix preview before taking the input to air.
-5. Select **Hold graphics** to switch to a ten-second display. Use **Output → Automatic effects** for animated fours, sixes and wickets. The app triggers effects from the newest observed delivery only. Batched updates can skip effects.
+5. Select **Hold graphics** to switch to a ten-second display. Use **Output → Automatic effects** for animated fours, sixes and wickets. Each new scoring delivery can trigger one effect. Returning to an earlier score or reconnecting the browser does not replay an old effect. If several balls arrive together, only the latest can trigger.
 6. **Results** includes both innings. Select **Scorecard** to browse batting and bowling figures, match lineups and individual player cards. **Leaders** ranks the completed scorecards. Team results are counts of matches played and wins. **Squads** shows all published roster entries. A tournament squad can include players outside the match lineup.
 
 ### Broadcast graphics

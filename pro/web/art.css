@@ -637,7 +637,7 @@ body.output {
   position: absolute;
   inset: 0;
   background: linear-gradient(115deg, transparent 40%, #ffffff7a 52%, transparent 58%);
-  animation: shine 1.6s infinite;
+  animation: shine 1.6s both;
 }
 @keyframes reveal {
   from {

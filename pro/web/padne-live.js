@@ -28,6 +28,21 @@ function deliver(data) {
   lastFrame = data.frame || 0
   receive(data)
 }
+// Push, polling and reconnects may all carry the same in-flight animation.
+// A repeated frame can continue it, but cannot restart it or extend its lifetime.
+let lastEffectAt = 0,
+  effectDeadline = 0
+function acceptEffect(e, clock) {
+  if (e.end <= clock || e.at < lastEffectAt) return false
+  if (e.at === lastEffectAt) {
+    if (!game?.queue.some((active) => active.at === e.at)) return false
+    e.end = Math.min(e.end, clock + effectDeadline - performance.now())
+    return e.end > clock
+  }
+  lastEffectAt = e.at
+  effectDeadline = performance.now() + (e.end - clock)
+  return true
+}
 function receive(data) {
   delta = data.clock - Date.now()
   const g = data.game
@@ -135,6 +150,7 @@ function receive(data) {
   s.p ||= empty
   s.u ||= empty
   s.q ||= { name: g.ended ? 'Match complete' : s.bowl.name, missing: true }
+  g.queue = g.queue.filter((e) => acceptEffect(e, data.clock))
   game = data.hidden ? null : g
   draw()
 }

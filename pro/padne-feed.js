@@ -308,7 +308,8 @@ function parse(html, id) {
       stage: clean(m.tournament_round_name) || 'Star of Padne',
       choice: '',
     },
-    delivery: num(latest?.ball_id),
+    delivery: +latest?.inning === inning ? num(latest.ball_id) : 0,
+    extraDelivery: ['WD', 'NB'].includes(latest?.extra_type_code),
     event:
       +latest?.inning !== inning
         ? ''
@@ -347,7 +348,28 @@ function nextCheck(game, failures, elapsed) {
   const interval = game?.ended ? 60000 : game?.status === 'live' ? 2000 : 8000
   return Math.max(500, interval - elapsed)
 }
-function createFeed(notify, fetchPage = read) {
+// A cached scorecard can arrive after a newer one. Never rewind the effect
+// checkpoint, even when the operator hides the output or turns effects off.
+function advanceDelivery(checkpoints, game) {
+  const { id, inning, delivery, event, extraDelivery, s } = game
+  if (!delivery) return false
+  const key = id + ':' + inning
+  const prev = checkpoints.get(key)
+  if (prev && delivery <= prev.delivery) return false
+  checkpoints.set(key, {
+    delivery,
+    balls: Math.max(prev?.balls || 0, s.l),
+    runs: Math.max(prev?.runs || 0, s.r),
+    wickets: Math.max(prev?.wickets || 0, s.w),
+  })
+  if (!prev || !event || game.status !== 'live') return false
+  // Republished commentary can have a fresh ID without a new ball.
+  // A wide or no-ball may change the score without advancing legal balls.
+  if (s.l < prev.balls || (s.l === prev.balls && !extraDelivery)) return false
+  return event === 'Wicket' ? s.w > prev.wickets : s.r - prev.runs >= (event === 'Six' ? 6 : 4)
+}
+function createFeed(notify, fetchPage = read, getTeams = rosters) {
+  const checkpoints = new Map()
   let cache = {}
   return function feed(state) {
     const control = state?.hero || {}
@@ -355,7 +377,10 @@ function createFeed(notify, fetchPage = read) {
     if (cache.id !== id) cache = { id, next: 0, path: control.sourcePath, failures: 0 }
     const entry = cache,
       now = Date.now()
-    const teams = rosters()
+    entry.clear = control.clear
+    if (!control.effects || control.hidden || entry.effect?.end <= now || entry.effect?.at <= control.clear)
+      entry.effect = null
+    const teams = getTeams()
     const featured = control.feature && !control.hidden && (!control.until || now < control.until)
     const response = { id, clock: now, hidden: !!control.hidden }
     if (featured) {
@@ -389,13 +414,13 @@ function createFeed(notify, fetchPage = read) {
         if (entry !== cache) return
         entry.failures = 0
         const last = entry.game
+        const fresh = advanceDelivery(checkpoints, g)
+        if (g.ended || g.inning !== last?.inning) entry.effect = null
         if (
-          last &&
-          last.inning === g.inning &&
-          !g.ended &&
-          g.event &&
+          fresh &&
+          last?.inning === g.inning &&
           last.delivery &&
-          g.delivery > last.delivery &&
+          entry.clear === control.clear &&
           Date.now() - entry.stamp < 30000 &&
           control.effects &&
           !control.hidden

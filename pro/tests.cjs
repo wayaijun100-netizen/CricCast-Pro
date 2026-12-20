@@ -1005,3 +1005,106 @@ test('Scorebar pairs both team codes and full names with the current innings rol
     }
   }
 })
+
+// Replay the same wire format as an organizer page, without a network or wall-clock wait.
+function effectFixture(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: 1700000000000 })
+  const state = {
+    hero: { id: '29044167', sourcePath: '/test', effects: true, clear: 0 },
+    teams: [],
+    style: { duration: 3.5 },
+  }
+  let page
+  const feed = hero.createFeed(
+    undefined,
+    async () => page,
+    () => [],
+  )
+  const read = () => feed(state).game?.queue[0]
+  const send = async (id, ov, runs, wickets, event = '', options = {}) => {
+    t.mock.timers.tick(options.elapsed || 2100)
+    const inning = options.inning || 1
+    const line = { inning, total_run: runs, total_wicket: wickets, overs_played: ov }
+    const data = {
+      match_id: +state.hero.id,
+      tournament_id: 2332674,
+      current_inning: inning,
+      status: options.status || 'live',
+      overs: 5,
+      team_a: { id: 11, name: 'First', innings: inning === 1 ? [line] : [] },
+      team_b: { id: 12, name: 'Second', innings: inning === 2 ? [line] : [] },
+      commentary: [
+        {
+          inning,
+          ball_id: id,
+          ball: ov,
+          run: event === 'Six' ? 6 : event === 'Four' ? 4 : 0,
+          is_boundry: +['Four', 'Six'].includes(event),
+          is_out: +(event === 'Wicket'),
+          extra_type_code: options.extra || '',
+        },
+      ],
+    }
+    page = pageFor({ miniScorecard: { data } })
+    read()
+    await new Promise(setImmediate)
+    return read()
+  }
+  return { send, read, state }
+}
+test('A cached rollback, repeated snapshot or new commentary ID cannot replay a scoring delivery', async (t) => {
+  const { send, read } = effectFixture(t)
+  assert.equal(await send(8, '1.2', 12, 0, 'Four'), undefined)
+  for (const [id, ov, runs, wickets, event] of [
+    [9, '1.3', 18, 0, 'Six'],
+    [11, '1.4', 22, 0, 'Four'],
+    [13, '1.5', 22, 1, 'Wicket'],
+  ]) {
+    const active = await send(id, ov, runs, wickets, event)
+    assert.equal(active.name, event)
+    assert.equal(active.end - active.at, 3500)
+    assert.deepEqual(read(), active)
+    assert.deepEqual(await send(id, ov, runs, wickets, event), active)
+    assert.equal(await send(8, '1.2', 12, 0, 'Four'), undefined)
+    assert.equal(await send(id, ov, runs, wickets, event), undefined)
+    assert.equal(await send(id + 1, ov, runs, wickets, event), undefined)
+  }
+})
+test('Successive real boundaries and wickets each fire, including scoring extras', async (t) => {
+  const { send } = effectFixture(t)
+  await send(1, '0.1', 0, 0)
+  const balls = [
+    [2, '0.2', 6, 0, 'Six'],
+    [3, '0.3', 12, 0, 'Six'],
+    [4, '0.4', 16, 0, 'Four'],
+    [5, '0.5', 20, 0, 'Four'],
+    [6, '1.0', 20, 1, 'Wicket'],
+    [7, '1.1', 20, 2, 'Wicket'],
+    [8, '1.1', 25, 2, 'Four', { extra: 'NB' }],
+    [9, '1.1', 26, 3, 'Wicket', { extra: 'WD' }],
+  ]
+  for (const ball of balls) {
+    const e = await send(...ball)
+    assert.equal(e.name, ball[4])
+    assert.equal(e.at, Date.now())
+  }
+})
+test('Clearing, disabling effects, innings changes and stale reconnects never queue a replay', async (t) => {
+  const { send, read, state } = effectFixture(t)
+  await send(1, '0.1', 0, 0)
+  assert.equal((await send(2, '0.2', 4, 0, 'Four')).name, 'Four')
+  state.hero.clear = Date.now()
+  assert.equal(read(), undefined)
+  state.hero.effects = false
+  assert.equal(await send(3, '0.3', 10, 0, 'Six'), undefined)
+  state.hero.effects = true
+  assert.equal(await send(3, '0.3', 10, 0, 'Six'), undefined)
+  state.hero.hidden = true
+  assert.equal(await send(4, '0.4', 10, 1, 'Wicket'), undefined)
+  state.hero.hidden = false
+  assert.equal(await send(5, '0.5', 16, 1, 'Six', { elapsed: 46000 }), undefined)
+  assert.equal((await send(6, '1.0', 20, 1, 'Four')).name, 'Four')
+  assert.equal(await send(1, '0.1', 6, 0, 'Six', { inning: 2 }), undefined)
+  assert.equal((await send(2, '0.2', 12, 0, 'Six', { inning: 2 })).name, 'Six')
+  assert.equal(await send(3, '0.3', 12, 1, 'Wicket', { inning: 2, status: 'past' }), undefined)
+})
