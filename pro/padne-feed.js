@@ -127,8 +127,36 @@ function player(p, bowling = false) {
     f: num(p['4s']),
     s: num(p['6s']),
     w: num(p.wickets),
+    ...(bowling && p['0s'] != null ? { dots: num(p['0s']) } : {}),
     out: /^not out$/i.test(clean(p.how_to_out)) ? '' : clean(p.how_to_out),
     role: bowling ? 'Bowler' : clean(p.batting_hand),
+  }
+}
+function deliveries(text) {
+  return clean(text)
+    .split('|')
+    .at(-1)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((v) =>
+      v.replace(/^(\d*)(wd|nb)$/i, (_, n, k) => (k.toLowerCase() === 'wd' ? 'Wd' : 'Nb') + (+n || '')),
+    )
+}
+function breakdown(c) {
+  const extras = c?.extras
+  const counts = { WD: 0, NB: 0, B: 0, LB: 0 }
+  for (const e of Array.isArray(extras?.data) ? extras.data : []) {
+    if (Object.hasOwn(counts, e.type_code)) counts[e.type_code] += num(e.extra_type_run) + num(e.extra_run)
+  }
+  return {
+    extras: extras?.total != null ? { total: num(extras.total), ...counts } : null,
+    fall: (Array.isArray(c?.fall_of_wicket?.data) ? c.fall_of_wicket.data : []).map((v) => ({
+      name: clean(v.dismiss_player_name),
+      score: num(v.run) + '/' + num(v.wicket),
+      ov: num(v.over).toFixed(1),
+      id: num(v.dismiss_player_id),
+    })),
   }
 }
 function parse(html, id) {
@@ -165,15 +193,10 @@ function parse(html, id) {
     w = num(a?.total_wicket),
     ov = num(a?.overs_played)
   const l = Math.floor(ov) * 6 + Math.round((ov % 1) * 10)
-  const over = clean(m.recent_over)
-    .split('|')
-    .at(-1)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((v) =>
-      v.replace(/^(\d*)(wd|nb)$/i, (_, n, k) => (k.toLowerCase() === 'wd' ? 'Wd' : 'Nb') + (+n || '')),
-    )
+  const over = deliveries(m.recent_over)
+  const previous = (Array.isArray(m.commentary_with_over_summary) ? m.commentary_with_over_summary : [])
+    .map((v) => v?.match_over_summary)
+    .find((o) => +o?.inning === inning && o.over && o.run != null)
   const latest = m.commentary?.[0]
   const target = num(summary.target),
     part = m.current_partnership_data
@@ -195,7 +218,24 @@ function parse(html, id) {
     over,
     trail: over,
     totals: [],
-    fall: [],
+    ...breakdown(card),
+    previous: previous
+      ? {
+          ov: num(previous.over),
+          r: num(previous.run),
+          w: num(previous.wicket),
+          bowler: clean(previous.bowler1_name),
+        }
+      : null,
+    projected: num(m.projected_score),
+    stand:
+      part?.player_a_name && part.player_b_name
+        ? ['a', 'b'].map((k) => ({
+            name: clean(part['player_' + k + '_name']),
+            r: num(part['player_' + k + '_runs']),
+            b: num(part['player_' + k + '_balls']),
+          }))
+        : null,
     part: num(part?.runs),
     pb: num(part?.balls),
     target,
@@ -206,7 +246,26 @@ function parse(html, id) {
       result || (!a ? clean(summary.summary) || 'Awaiting play' : a.inning_end_time ? 'Innings break' : ''),
     noStrike: ended || !currentPlayer(sb) || !!a?.inning_end_time,
   }
+  // The compact scorecard can arrive before full batting and bowling tables.
+  const totals = sides
+    .flatMap((t) =>
+      (t.innings || [])
+        .filter((v) => +v.inning <= inning && +v.inning > 0)
+        .map((v) => ({
+          teamId: +t.id,
+          bat: { name: clean(t.name) },
+          inning: +v.inning,
+          score: num(v.total_run) + '/' + num(v.total_wicket),
+          ov: num(v.overs_played).toFixed(1),
+          crr: rate(
+            num(v.total_run),
+            Math.floor(num(v.overs_played)) * 6 + Math.round((num(v.overs_played) % 1) * 10),
+          ),
+        })),
+    )
+    .sort((a, b) => a.inning - b.inning)
   const innings = cards.map((c) => ({
+    ...breakdown(c),
     bat: { name: clean(c.teamName || sides.find((t) => +t.id === +c.team_id)?.name) },
     score: num(c.inning.total_run) + '/' + num(c.inning.total_wicket),
     ov: num(c.inning.overs_played).toFixed(1),
@@ -228,9 +287,17 @@ function parse(html, id) {
     s,
     innings,
     profiles,
+    totals,
+    summary: clean(summary.summary),
+    award: clean(m.player_of_the_match?.player_name),
     ended,
     result,
     status: clean(m.status),
+    facts: {
+      toss: clean(m.toss_details).replace(/^Toss:\s*/i, ''),
+      ground: [clean(m.ground_name), clean(m.city_name)].filter(Boolean).join(' · '),
+      ball: clean(m.ball_type),
+    },
     m: {
       bpo: 6,
       overs: num(m.overs),
@@ -358,20 +425,15 @@ function createFeed() {
         if (!p.role && !t.players.includes(p)) p.role = 'Batter'
       }
     }
-    let card = control.card || ''
+    const cards = Matchday.liveScenes(g)
+    g.available = Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, !!v]))
+    let card = control.until && now >= control.until ? '' : control.card || ''
+    if (!g.available[card]) card = ''
     if (card === 'Player card') {
       g.profile = g.profiles.find((x) => x.key === control.profile)
       if (!g.profile) card = ''
     }
-    if (
-      (card === 'Striker' && !s.p) ||
-      (card === 'Non-striker' && !s.u) ||
-      (card === 'Bowler' && !s.q) ||
-      (card === 'Batting card' && !s.batters.length) ||
-      (card === 'Bowling card' && !s.bowlers.length) ||
-      (card === 'Partnership' && (!s.p || !s.u))
-    )
-      card = ''
+    if (card && cards[card] !== true) g.special = cards[card]
     const queue = [control.effect, control.effects && entry.effect].filter(
       (e) => e && e.end > now && e.at > (control.clear || 0),
     )
@@ -386,7 +448,7 @@ function createFeed() {
         style,
         mode: state.mode,
         card,
-        until: control.until,
+        until: card ? control.until : 0,
         queue,
         bar: true,
         sponsors: state.sponsors || [],

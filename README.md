@@ -1,10 +1,12 @@
-# CricCast Pro 2.1.0 · Padne Broadcast
+# CricCast Pro 2.2.0 · Padne Broadcast
 
 This edition of CricCast follows [Star of Padne](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches). The organizer has sole control of the schedule, scoring and results. This branch has no match editor, run buttons, local points controls or score-changing hotkeys. CricCast draws its own graphics from published figures.
 
-![CricCast Pro 2.1.0 showing the semifinal result in Preview only alongside recent matches](docs/CricCast-Studio.png)
+![CricCast Pro 2.2.0 showing the semifinal result in Preview only alongside recent matches](docs/CricCast-Studio.png)
 
-[View the broadcast gallery](#broadcast-gallery)
+[Download the Windows x64 installer](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/download/v2.2.0-padne/CricCast-Pro-2.2.0-Padne-Broadcast-x64.exe) · [View the broadcast gallery](#broadcast-gallery)
+
+This is the unsigned Padne tournament edition. After upgrading, refresh the vMix browser input once to load the new graphics.
 
 ## On match day
 
@@ -15,10 +17,27 @@ This edition of CricCast follows [Star of Padne](https://cricheroes.com/tourname
 5. Select **Hold graphics** to switch to a ten-second display. Use **Output → Automatic effects** for animated fours, sixes and wickets. The app triggers effects from the newest observed delivery only. Batched updates can skip effects.
 6. **Results** includes both innings. Select **Scorecard** to browse batting and bowling figures, match lineups and individual player cards. **Leaders** ranks the completed scorecards. Team results are counts of matches played and wins. **Squads** shows all published roster entries. A tournament squad can include players outside the match lineup.
 
+### Broadcast graphics
+
+Each tab has 12 positions. Click a tile or press the key printed on it. Unavailable graphics stay disabled in their usual positions. The program monitor shows the graphic sent to the browser source.
+
+| Tab | When to use it |
+| --- | --- |
+| Quick | Before play, show the latest result, award, comparison, toss or tournament highlights. After connecting, show either batter, the bowler, partnership, rate or chase, recent deliveries, last wicket, a player, batting or bowling card, intro or result. |
+| Match | With a match connected, show the toss, venue, innings summary, team lists, last over, bowling analysis, fall of wickets, extras and boundaries. Lineups fall back to a labeled tournament squad when the playing list is unavailable. |
+| Cup | Show tournament totals, team wins, team scores, individual scores, top run scorers and wicket takers, bowling figures, dot balls, fours, sixes, results and fixtures. |
+| Replay | Pick a finished match and show its result, player award, comparison, toss, batting, bowling, wickets or extras for either innings. |
+
+The desk signals connected browser sources when you select a graphic. A local check every 600 ms remains available if the signal connection drops. The score feed updates independently. While a match is connected, its row also follows the feed. A change of graphic does not switch the connected match.
+
 ### Broadcast shortcuts
+
+Click the keyboard icon to remap any of the 12 positions. Click a position, then press a letter, number, minus or equals. Assigning an existing key swaps two positions. This mapping stays in the operator profile and applies to every tab. Use **Reset keys** to restore the defaults.
+
 
 | Key | Output |
 | --- | --- |
+| 1–9, 0, −, = | Take a graphic from the visible tab, left to right |
 | F6 | Player performance |
 | F7 | Bowler |
 | F8 | Partnership |
@@ -32,6 +51,10 @@ This edition of CricCast follows [Star of Padne](https://cricheroes.com/tourname
 
 The studio monitor shows how the graphics look over a stadium background. The vMix browser source sends the graphics with a transparent background.
 
+| Match comparison | Tournament totals |
+| --- | --- |
+| [![Replay with a six-stat comparison](docs/padne/Match-comparison.png)](docs/padne/Match-comparison.png) | [![Tournament totals and the Cup tab](docs/padne/Cup-totals.png)](docs/padne/Cup-totals.png) |
+
 | Player of the match | Match lineup |
 | --- | --- |
 | [![Yassar Arafath’s player card alongside the semifinal scorecard](docs/Match-centre.png)](docs/Match-centre.png) | [![SPU Payyanur’s nine-player semifinal lineup](docs/padne/Match-lineup.png)](docs/padne/Match-lineup.png) |
@@ -41,6 +64,8 @@ The studio monitor shows how the graphics look over a stadium background. The vM
 [Open the transparent 1920 × 1080 scorebar](docs/padne/Live-scorebar.png) from a replay of the Strikers Udinoor chase against Universal Padne.
 
 ## Published data
+
+The app calculates rankings from completed scorecards. These figures can differ from official standings and exclude games without the relevant published details. Projected totals appear only when supplied by CricHeroes.
 
 The included snapshot contains [10 match results](docs/padne/Padne-Fixtures.csv), 20 innings and [14 teams with 94 listed players](docs/padne/Padne-Rosters.csv). It includes the semifinal between Town Madakkara and SPU Payyanur. Further completed matches are saved as they become available. Player portraits are fetched when available and initials cover missing photos. No sample scores are substituted for missing data.
 

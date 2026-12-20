@@ -928,3 +928,151 @@
 .canvas .face.published img.ready {
   opacity: 1;
 }
+/* Additional match graphics stay independent of the score bar. */
+.canvas .board.insight {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  top: auto;
+  bottom: 92px;
+  left: 125px;
+  transform: none;
+  width: 1670px;
+  min-height: 194px;
+  padding: 38px 86px;
+  gap: 44px;
+  clip-path: polygon(2.2% 0, 100% 0, 97.8% 100%, 0 100%);
+  border-top: 3px solid var(--sc);
+}
+.canvas .insight .factTitle {
+  flex: 1;
+  min-width: 0;
+}
+.canvas .insight label {
+  font-size: 23px;
+  letter-spacing: 2px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.canvas .insight strong {
+  font-size: 66px;
+  margin: 9px 0 0;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.canvas .insight .figures {
+  gap: 0;
+  max-width: 65%;
+  text-align: center;
+}
+.canvas .insight .figures > div {
+  border-left: 2px solid #ffffff38;
+  min-width: 154px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.canvas .insight .figures span {
+  font-size: 23px;
+  letter-spacing: 1px;
+  font-weight: 750;
+  color: #ebe8fd;
+  overflow-wrap: anywhere;
+}
+.canvas .insight .figures b {
+  font: 60px Sport;
+  color: var(--sc);
+  line-height: 1.12;
+  margin-top: 8px;
+}
+.canvas .insight .dot {
+  min-width: 68px;
+  height: 68px;
+  font-size: 30px;
+  border-radius: 50px;
+  padding: 0 10px;
+}
+.canvas .insight .dots {
+  gap: 12px;
+  max-width: 65%;
+  flex-wrap: wrap;
+}
+.canvas .comparison {
+  width: 1500px;
+}
+.comparison .sides,
+.comparison .sides > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+.comparison .sides {
+  margin: 0 0 24px;
+}
+.comparison .sides > div {
+  width: 46%;
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+.comparison .sides > div:last-child {
+  flex-direction: row-reverse;
+}
+.comparison .sides .crest {
+  height: 92px;
+  width: 92px;
+}
+.comparison .sides > b {
+  font: 44px Sport;
+  color: var(--sc);
+}
+.comparison .metric {
+  display: grid;
+  grid-template-columns: 92px 1fr 256px 1fr 92px;
+  align-items: center;
+  min-height: 75px;
+  background: linear-gradient(90deg, #03021324, #10101db5, #03021324);
+  border-bottom: 1px solid #ffffff20;
+}
+.comparison .metric span {
+  font-size: 25px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.comparison .metric b {
+  font: 48px Sport;
+}
+.comparison .metric i {
+  display: block;
+  height: 19px;
+  background: #ffffff19;
+  transform: skewX(-14deg);
+}
+.comparison .metric i:before {
+  display: block;
+  content: '';
+  width: var(--pct);
+  height: 100%;
+  background: linear-gradient(0deg, #0002, #fff2), var(--ac);
+  transform-origin: right;
+  margin-left: auto;
+  animation: compareIn calc(0.6s * var(--speed)) calc((0.2s + var(--index) * 0.055s) * var(--speed))
+    var(--spring) backwards;
+}
+.comparison .metric i:last-of-type:before {
+  background: linear-gradient(0deg, #0002, #fff2), var(--sc);
+  transform-origin: left;
+  margin: 0;
+}
+@keyframes compareIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.canvas[data-motion='Lite'] .comparison .metric i:before {
+  animation: none;
+}

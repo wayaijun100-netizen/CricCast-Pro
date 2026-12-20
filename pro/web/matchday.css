@@ -84,19 +84,11 @@
 #strip {
   gap: 8px;
 }
-#liveControls {
-  margin-top: var(--g);
-}
-#liveControls .bar {
-  min-height: 50px;
-}
-.quickScenes,
 .themeList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-#desk .quickScenes button,
 #desk .themeList button {
   font-weight: 680;
   isolation: isolate;
@@ -108,7 +100,6 @@
   gap: 9px;
   background: #1b1428;
 }
-.quickScenes button:before,
 .themeList button:before {
   position: absolute;
   content: '';
@@ -118,15 +109,12 @@
     url(metal.png) center 45% / cover;
   z-index: -1;
 }
-.quickScenes button:nth-child(2):before,
 .themeList button:nth-child(2):before {
   filter: hue-rotate(128deg);
 }
-.quickScenes button:nth-child(3):before,
 .themeList button:nth-child(3):before {
   filter: hue-rotate(298deg);
 }
-#desk .quickScenes button:hover,
 #desk .themeList button:hover {
   border-color: var(--purple);
   filter: brightness(1.2);
@@ -360,9 +348,6 @@
   .opponent {
     font-size: 14px;
   }
-  #desk .quickScenes button {
-    min-height: 64px;
-  }
   .squadGrid .crest {
     width: 32px;
   }
@@ -402,4 +387,242 @@
     font-size: 11px;
     max-width: 180px;
   }
+}
+/* Keep all three rows of cues within reach on a broadcast laptop. */
+#desk .monitor .bar,
+#desk #liveControls .bar {
+  min-height: 44px;
+  padding: 6px 14px;
+}
+#desk .monitor .pad {
+  padding: 10px 14px 12px;
+}
+#heroStatus,
+#heroDetails {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#heroDetails {
+  min-height: 17px;
+  margin: 2px 0 9px;
+}
+#liveControls {
+  margin-top: 12px;
+  container-type: inline-size;
+}
+#desk #liveControls .pad {
+  padding: 10px;
+}
+.bankTabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#desk .bankTabs button {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+#desk .bankTabs button:not(.picked) {
+  background: none;
+  border-color: transparent;
+  color: #c7c3df;
+}
+#desk .bankTabs button:hover {
+  border-color: #976efa;
+}
+#desk #liveControls .plain {
+  padding: 5px;
+}
+#liveControls:has(#replay) .bankLabel {
+  display: none;
+}
+#replay {
+  min-width: 0;
+  flex: 1;
+  width: 0;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 6px;
+  max-width: 320px;
+}
+.cueGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+#desk .cueGrid .cue {
+  --cue: #ba98ff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: clamp(44px, 5.6vh, 64px);
+  font-size: clamp(12px, 1.95cqw, 15px);
+  text-align: left;
+  font-weight: 650;
+  line-height: 1.15;
+  background: #19162b;
+  border: 1px solid #ffffff20;
+  border-left: 3px solid var(--cue);
+  border-radius: 7px;
+  padding: 6px 22px 6px 10px;
+}
+#desk .cueGrid .cue:nth-child(n + 5) {
+  --cue: #66e1cd;
+}
+#desk .cueGrid .cue:nth-child(n + 9) {
+  --cue: #7baaff;
+}
+#desk .cueGrid .cue:before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background:
+    linear-gradient(100deg, #141326ad, #0c0b18e3),
+    url(metal.png) center 47% / cover;
+  z-index: -1;
+}
+#desk .cueGrid .cue:nth-child(n + 5):before {
+  filter: hue-rotate(-102deg);
+}
+#desk .cueGrid .cue:nth-child(n + 9):before {
+  filter: hue-rotate(-36deg);
+}
+#desk .cueGrid .cue svg {
+  flex: none;
+  color: var(--cue);
+}
+.cue kbd {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font: 600 10px Inter;
+  color: #c8c6e5;
+  opacity: 0.72;
+}
+#desk .cueGrid .cue:not(:disabled):hover {
+  border-color: var(--cue);
+  filter: brightness(1.28);
+}
+#desk .cueGrid .cue[aria-pressed='true'] {
+  border-color: var(--mint);
+  box-shadow: inset 0 0 14px #39eed52e;
+  background: #0d433d;
+  color: #a0ffe6;
+}
+#desk .cueGrid .cue[aria-pressed='true']:before {
+  opacity: 0.35;
+}
+@container (max-width:590px) {
+  #desk .cueGrid .cue {
+    padding: 5px 15px 5px 6px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  #desk .cueGrid .cue svg {
+    width: 14px;
+  }
+  #desk .bankTabs button {
+    padding: 5px 7px;
+  }
+  #desk #liveControls .bar {
+    gap: 4px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+}
+@container (max-width:500px) {
+  #desk .cueGrid .cue svg {
+    display: none;
+  }
+  .cue kbd {
+    right: 4px;
+    top: 3px;
+  }
+}
+@media (max-height: 820px) {
+  #desk .monitor .bar,
+  #desk #liveControls .bar {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  #desk .monitor .pad {
+    padding-block: 7px;
+  }
+  #heroStatus {
+    font-size: 13px;
+  }
+  #heroDetails {
+    font-size: 12px;
+    margin: 1px 0 6px;
+  }
+  #desk #strip button {
+    padding: 6px 8px;
+  }
+  #desk .cueGrid .cue {
+    min-height: 38px;
+  }
+  #liveControls {
+    margin-top: 8px;
+  }
+  #desk #liveControls .pad {
+    padding: 7px;
+  }
+  .cueGrid {
+    gap: 5px;
+  }
+  .monitor .screen:not(:fullscreen) {
+    width: min(100%, calc((100vh - 410px) * 16 / 9));
+    min-width: 350px;
+  }
+}
+.keyMap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.keyMap button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  text-align: left;
+  padding: 7px;
+}
+.keyMap kbd {
+  font: 700 14px Inter;
+  color: var(--mint);
+  min-width: 25px;
+  text-align: center;
+}
+dialog:has(.keyMap) {
+  width: min(680px, 90vw);
+  max-height: 92vh;
+  overflow: auto;
+}
+dialog:has(.keyMap) .statTable :is(th, td) {
+  padding: 6px 10px;
+}
+dialog:has(.keyMap) .row {
+  margin-top: 15px;
+}
+@media (min-height: 821px) {
+  #desk .monitor .screen:not(:fullscreen) {
+    width: min(100%, calc((83.2vh - 350px) * 16 / 9));
+  }
+}
+@media (min-height: 700px) and (min-width: 991px) {
+  #desk .leftStack {
+    position: sticky;
+  }
+}
+#desk #replay + .push {
+  display: none;
 }

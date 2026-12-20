@@ -797,3 +797,115 @@ test('A closed feed stays transparent until a display selection is made', () => 
   assert.equal(Matchday.scene(catalog, 'squad:15435380:0'), undefined)
   assert.equal(Matchday.scene(catalog, 'squad:15418508:0').people.length, 11)
 })
+
+test('Broadcast insight data is scoped to the active innings, including extras and last completed over', () => {
+  const first = { inning: 1, total_run: 80, total_wicket: 2, overs_played: 5 }
+  const current = { inning: 2, total_run: 50, total_wicket: 4, overs_played: 3.5 }
+  const m = {
+    match_id: 29044167,
+    tournament_id: 2332674,
+    current_inning: 2,
+    overs: 5,
+    status: 'live',
+    team_a: { id: 1, name: 'First', innings: [first] },
+    team_b: { id: 2, name: 'Chase', innings: [current] },
+    toss_details: 'Toss: First opt to bat',
+    recent_over: '1 | 0wd 6 0 1',
+    match_summary: { target: 81, required_run: 31, required_ball: 7, rrr: 26.57 },
+    commentary_with_over_summary: [
+      { match_over_summary: {} },
+      { match_over_summary: { inning: 1, over: 5, run: 21 } },
+      { match_over_summary: { inning: 2, over: 3, run: 10, wicket: 1, bowler1_name: 'Bowler' } },
+    ],
+    batsmen: { sb: { inning: 2, name: 'A' }, nsb: { inning: 2, name: 'B' } },
+    current_partnership_data: {
+      runs: 13,
+      balls: 7,
+      player_a_name: 'A',
+      player_b_name: 'B',
+      player_a_runs: 10,
+      player_a_balls: 7,
+      player_b_runs: 0,
+      player_b_balls: 0,
+    },
+  }
+  const card = {
+    inning: current,
+    team_id: 2,
+    batting: [{ player_id: 4, name: 'C', runs: 22, balls: 8, '4s': 1, '6s': 3 }],
+    bowling: [{ name: 'Bowler', player_id: 8, overs: '0.5', runs: 7, wickets: 1, '0s': 2 }],
+    extras: {
+      total: 4,
+      data: [
+        { type_code: 'WD', extra_type_run: 1, extra_run: 2 },
+        { type_code: 'NB', extra_type_run: 1 },
+      ],
+    },
+    fall_of_wicket: {
+      data: [{ dismiss_player_name: 'C', dismiss_player_id: 4, wicket: 4, run: 37, over: 2.5 }],
+    },
+  }
+  const scenes = (cards) =>
+    Matchday.liveScenes(hero.parse(pageFor({ miniScorecard: { data: m }, scoreCardData: cards }), '29044167'))
+  const x = scenes([card])
+  assert.equal(x.Toss.title, 'First opt to bat')
+  assert.equal(x['Run rate'].title, 'Target 81')
+  assert.deepEqual(x['Run rate'].rows.slice(0, 2), [
+    ['Need', 31],
+    ['Balls', 7],
+  ])
+  assert.deepEqual(x['Last over'].rows, [
+    ['Runs', 10],
+    ['Wickets', 1],
+  ])
+  assert.deepEqual(x['This over'].over, ['Wd', '6', '0', '1'])
+  assert.deepEqual(x['Fall of wickets'].rows, [['C', '37/4', '2.5']])
+  assert.equal(x['Last wicket'].rows[0][1], 22)
+  assert.deepEqual(x.Extras.rows.slice(0, 2), [
+    ['Wides', 3],
+    ['No balls', 1],
+  ])
+  assert.equal(x.Boundaries.rows[2][1], 22)
+  assert.equal(x['Bowling analysis'].rows[0][1], 2)
+  assert.deepEqual(x.Partnership.rows, [
+    ['A', '10 (7)'],
+    ['B', '0 (0)'],
+  ])
+  const thin = scenes([])
+  assert.equal(thin['Team comparison'].rows[1][1], '50/4')
+  for (const k of ['Last wicket', 'Extras', 'Bowling analysis', 'Batting card']) assert.ok(!thin[k])
+})
+test('Cup rankings and match comparisons are calculated from finished innings only', () => {
+  const show = (k) => Matchday.scene(catalog, k)
+  assert.deepEqual(
+    show('stats:all').rows.map((x) => x[1]),
+    [1415, 68, 68, 139],
+  )
+  assert.deepEqual(
+    show('compare:29051839').rows.map((x) => x.slice(1)),
+    [
+      [69, 62],
+      [3, 2],
+      [2, 5],
+      [9, 4],
+      [0, 8],
+      [6, 5],
+    ],
+  )
+  assert.equal(show('extras:29051839:1').rows[0][1], 8)
+  assert.equal(show('fall:29051839:1').rows.length, 2)
+  assert.equal(show('toss:29051839').title, 'TOWN MADAKKARA opt to bat')
+  assert.equal(show('leaders:dots').rows[0][2], 13)
+  assert.equal(show('leaders:fours').rows[0][2], 10)
+  assert.equal(show('leaders:high').rows[0][3], 72)
+  assert.deepEqual(show('leaders:best').rows[0].slice(3, 5), [4, 7])
+  assert.equal(show('leaders:totals').rows[0][2], '105/6')
+  for (const key of ['compare:123456', 'extras:29051839:9', 'leaders:unknown', 'fall:29051839:6'])
+    assert.equal(show(key), undefined)
+  assert.equal(Matchday.scene({ ...catalog, past: [] }, 'stats:all'), undefined)
+  for (const g of catalog.past)
+    for (const inn of g.innings) {
+      assert.equal(inn.extras.total, inn.extras.WD + inn.extras.NB + inn.extras.B + inn.extras.LB)
+      assert.equal(inn.fall.length, +inn.score.split('/')[1])
+    }
+})

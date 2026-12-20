@@ -52,14 +52,24 @@ function completed(item, html) {
           name: p.name,
           r: p.r,
           b: p.b,
-          ...(bowl ? { w: p.w } : { s: p.s, f: p.f, out: p.out }),
+          ...(bowl ? { w: p.w, dots: p.dots } : { s: p.s, f: p.f, out: p.out }),
         }))
     const lineup = [g.s.bat, g.s.bowl].find((t) => t.id === teamId)?.players || []
-    return { teamId, lineup, score: inn.score, ov: inn.ov, batting: select(false), bowling: select(true) }
+    return {
+      teamId,
+      lineup,
+      extras: inn.extras,
+      fall: inn.fall,
+      score: inn.score,
+      ov: inn.ov,
+      batting: select(false),
+      bowling: select(true),
+    }
   })
   return {
     ...item,
     result: g.result,
+    facts: g.facts,
     winner: clean(raw.winning_team),
     award: award?.player_id
       ? { id: +award.player_id, name: clean(award.player_name), team: clean(award.team_name) }
@@ -75,7 +85,7 @@ function createDirectory(dir, fetchPage = read) {
     job
   try {
     for (const m of JSON.parse(fs.readFileSync(file, 'utf8')))
-      if (m.status === 'past' && m.innings) past.set(m.id, m)
+      if (m.status === 'past' && m.innings && (m.facts || !past.has(m.id))) past.set(m.id, m)
   } catch {}
   function store() {
     fs.writeFileSync(file + '.new', JSON.stringify([...past.values()].filter((m) => m.innings)))
@@ -105,6 +115,7 @@ function createDirectory(dir, fetchPage = read) {
           const old = past.get(m.id)
           if (
             !old?.innings ||
+            !old.facts ||
             old.result !== m.result ||
             old.teams.some((t, i) => t.score !== m.teams[i]?.score)
           ) {

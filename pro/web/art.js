@@ -401,6 +401,24 @@ function streamers(amount = 48) {
 }
 function arena(x) {
   const label = `<label>${esc(x.subtitle)}</label>`
+  if (x.kind === 'insight') {
+    const figures = x.rows
+      .map(([k, v], i) => `<div style="--index:${i}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
+      .join('')
+    return `<div class="board insight"><div class="texture"></div>
+      <div class="factTitle">${label}<strong>${esc(x.title)}</strong></div>
+      ${x.over.length ? `<div class="dots">${balls(x.over, 6)}</div>` : `<div class="figures">${figures}</div>`}</div>`
+  }
+  if (x.kind === 'comparison') {
+    const sides = x.teams.map((t) => `<div>${crest(t)}<span>${esc(t.name)}</span></div>`)
+    const metrics = x.rows
+      .map(([key, a, b], i) => {
+        const scale = Math.max(a, b, 1)
+        return `<div class="metric" style="--index:${i}"><b>${esc(a)}</b><i style="--pct:${(100 * a) / scale}%"></i><span>${esc(key)}</span><i style="--pct:${(100 * b) / scale}%"></i><b>${esc(b)}</b></div>`
+      })
+      .join('')
+    return `<div class="board comparison"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section><div class="sides">${sides.join('<b>VS</b>')}</div>${metrics}</section></div>`
+  }
   if (x.kind === 'matchup') {
     return `<div class="board recap"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section>
     <div class="versus">${x.teams.map((t) => `<div>${crest(t)}<strong>${esc(t.name)}</strong>${x.result ? `<b>${esc(t.score || '—')}</b>${t.ov ? `<small>${esc(t.ov)} ov</small>` : ''}` : ''}</div>`).join('<b>VS</b>')}</div>
@@ -502,6 +520,18 @@ function paint(root, o, route = 'live', now = Date.now()) {
         if (e.target === ghost) outer.remove()
       }
       setTimeout(() => outer.remove(), 850)
+    }
+    // A held lower third can receive a new delivery without re-running its entry.
+    if (sel === '.graphic') {
+      const held = o.special?.kind === 'insight' && o.s && html ? [o.id, o.inning, c].join(':') : ''
+      if (held && el._held === held && el.firstElementChild) {
+        const next = document.createElement('template')
+        next.innerHTML = html
+        patchScore(el.firstElementChild, next.content.firstElementChild)
+        el._k = key
+        return
+      }
+      el._held = held
     }
     el._k = key
     el.innerHTML = html

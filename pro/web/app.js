@@ -25,21 +25,6 @@ const nav = {
   Squads: 'users',
   Output: 'monitor-up',
 }
-const cards = [
-  'Player card',
-  'Striker',
-  'Non-striker',
-  'Bowler',
-  'Partnership',
-  'Match intro',
-  'Team comparison',
-  'Playing XI',
-  'Opposition XI',
-  'Batting card',
-  'Bowling card',
-  'Match result',
-]
-const cardNames = { 'Playing XI': 'Batting lineup', 'Opposition XI': 'Fielding lineup' }
 const shortcuts = {
   F6: 'Player card',
   F7: 'Bowler',
@@ -141,6 +126,181 @@ function draw() {
   drawControls()
   icons()
 }
+// Twelve stable positions per bank. Missing data disables a key instead of moving it.
+let bank = 'Quick',
+  replayId = ''
+const defaultKeys = '1234567890-='
+const storageName = 'criccast.graphicKeys.v1'
+function readKeys() {
+  try {
+    const keys = localStorage.getItem(storageName)
+    if (/^[A-Z0-9=\-]{12}$/.test(keys) && new Set(keys).size === 12) return keys
+  } catch {}
+  return defaultKeys
+}
+let bankKeys = readKeys(),
+  editingKey = -1
+function keyDialog() {
+  const keys = graphics()
+    .map(
+      ([, name], i) =>
+        `<button data-a="bind:${i}" class="${i === editingKey ? 'picked' : ''}"><kbd>${bankKeys[i]}</kbd>${esc(name)}</button>`,
+    )
+    .join('')
+  modal(
+    'Broadcast shortcuts',
+    `<div class="keyMap">${keys}</div><p>${editingKey < 0 ? 'Click a key to change it. Each position uses the same key across all tabs.' : 'Press A–Z, 0–9, − or =. If a key is in use the two positions swap.'}</p>` +
+      table(
+        ['Key', 'Graphic'],
+        [
+          ...Object.entries(shortcuts),
+          ['Esc', 'Return to score'],
+          ['Space', 'Hide or show output'],
+          ['Ctrl + Shift + X', 'Clear all'],
+        ],
+      ) +
+      row(
+        btn('defaultKeys', 'Reset keys', 'rotate-ccw'),
+        '<div class="push"></div>',
+        btn('cancel', 'Done', 'check', 'primary'),
+      ),
+  )
+}
+function saveKeys(keys) {
+  try {
+    localStorage.setItem(storageName, keys)
+  } catch {
+    return toast('Unable to save shortcut preferences.')
+  }
+  bankKeys = keys
+  editingKey = -1
+  drawDeck()
+  keyDialog()
+}
+const selectReplay = () => day.past.find((g) => g.id === replayId) || day.past[0]
+function graphics() {
+  const g = bank === 'Replay' ? selectReplay() : day.past[0]
+  const id = g?.id
+  const feature = (key, label, icon) => ['show:' + key, label, icon]
+  const card = (name, icon, label = name) => ['card:' + name, label, icon]
+  const intro = feature('intro:' + day.upcoming[0]?.id, 'Up next', 'arrow-right')
+  const result = feature('result:' + id, bank === 'Replay' ? 'Result' : 'Latest result', 'flag')
+  const award = feature('player:' + id + ':' + g?.award?.id, 'Player award', 'star')
+  const compare = feature('compare:' + id, 'Compare', 'chart-column')
+  const toss = feature('toss:' + id, 'Toss', 'shuffle')
+  const leaders = [
+    feature('leaders:runs', 'Top batters', 'star'),
+    feature('leaders:wickets', 'Top bowlers', 'target'),
+    feature('leaders:sixes', 'Most sixes', 'zap'),
+    feature('leaders:fours', 'Most fours', 'bolt'),
+    feature('leaders:high', 'Top scores', 'chart-column'),
+    feature('leaders:best', 'Best bowling', 'activity'),
+    feature('leaders:dots', 'Most dots', 'target'),
+    feature('leaders:totals', 'Team totals', 'users'),
+    feature('leaders:teams', 'Team wins', 'trophy'),
+    feature('stats:all', 'Cup totals', 'layers'),
+    feature('results:0', 'Results', 'history'),
+    feature('schedule:0', 'Fixtures', 'calendar-days'),
+  ]
+  if (bank === 'Cup') return leaders
+  if (bank === 'Replay')
+    return [
+      result,
+      award,
+      compare,
+      toss,
+      ...[0, 1].flatMap((i) => [
+        feature('bat:' + id + ':' + i, 'Batting ' + (i + 1), 'list'),
+        feature('bowl:' + id + ':' + i, 'Bowling ' + (i + 1), 'target'),
+        feature('fall:' + id + ':' + i, 'Wickets ' + (i + 1), 'activity'),
+        feature('extras:' + id + ':' + i, 'Extras ' + (i + 1), 'plus'),
+      ]),
+    ]
+  if (bank === 'Match')
+    return [
+      card('Match intro', 'play'),
+      card('Toss', 'shuffle'),
+      card('Venue', 'flag'),
+      card('Team comparison', 'users', 'Teams'),
+      card('Playing XI', 'users', 'Batting XI'),
+      card('Opposition XI', 'users', 'Fielding XI'),
+      card('Last over', 'history'),
+      card('Bowling analysis', 'target', 'Bowling stats'),
+      card('Fall of wickets', 'list', 'Wickets'),
+      card('Extras', 'plus'),
+      card('Boundaries', 'zap'),
+      card('Match result', 'trophy', 'Result'),
+    ]
+  if (settings.id)
+    return [
+      card('Striker', 'star'),
+      card('Non-striker', 'user-round'),
+      card('Bowler', 'target'),
+      card('Partnership', 'users'),
+      card('Run rate', 'activity', 'Rate / chase'),
+      card('This over', 'timer', 'Recent balls'),
+      card('Last wicket', 'zap'),
+      card('Player card', 'user-round'),
+      card('Batting card', 'list', 'Batting'),
+      card('Bowling card', 'list', 'Bowling'),
+      card('Match intro', 'play'),
+      card('Match result', 'trophy', 'Result'),
+    ]
+  return [
+    result,
+    award,
+    compare,
+    toss,
+    ...leaders.slice(0, 4),
+    leaders[8],
+    leaders[9],
+    leaders[10],
+    day.upcoming.length ? intro : leaders[4],
+  ]
+}
+function updateDeck() {
+  const available = notice?.id === settings.id && notice.available
+  for (const n of document.querySelectorAll('#liveControls [data-a^="card:"]')) {
+    const name = n.dataset.a.slice(5)
+    n.disabled = !available?.[name]
+    n.setAttribute('aria-pressed', String(!n.disabled && settings.card === name && !settings.hidden))
+    n.title = name + (n.disabled ? ' · Waiting for published figures' : '')
+  }
+}
+function drawDeck() {
+  const root = $('#liveControls')
+  const picker =
+    bank === 'Replay'
+      ? `<select id="replay" aria-label="Completed match">${day.past.map((g) => `<option value="${esc(g.id)}" ${selectReplay() === g ? 'selected' : ''}>${esc(g.teams.map((t) => side(t).code).join(' vs ') + ' · ' + g.stage + ' · #' + g.id)}</option>`).join('')}</select>`
+      : ''
+  const active = settings.hidden
+    ? ''
+    : settings.feature
+      ? 'show:' + settings.feature
+      : 'card:' + settings.card
+  const buttons = graphics()
+    .map(([key, label, icon], i) => {
+      const off = key.startsWith('show:') && !Matchday.scene(day, key.slice(5), branding)
+      const cue = off ? 'Waiting for published figures' : 'Show ' + label
+      return `<button type="button" data-a="${esc(key)}" class="cue" aria-pressed="${key === active}" title="${esc(cue)}" ${off ? 'disabled' : ''}>${ico(icon, 16)}<span>${esc(label)}</span><kbd>${bankKeys[i]}</kbd></button>`
+    })
+    .join('')
+  const banks = ['Quick', ...(settings.id ? ['Match'] : []), 'Cup', 'Replay']
+  root.innerHTML = panel(
+    `<span class="bankLabel">Broadcast graphics</span>${picker}`,
+    `<div class="cueGrid">${buttons}</div>`,
+    `<div class="bankTabs">${banks.map((k) => btn('bank:' + k, k, '', k === bank ? 'picked' : '')).join('')}</div>` +
+      (settings.id ? btn('disconnect', '', 'x', 'plain', 'Disconnect match') : ''),
+  )
+  updateDeck()
+  if ($('#replay'))
+    $('#replay').onchange = (e) => {
+      replayId = e.target.value
+      drawDeck()
+      icons()
+    }
+}
+
 function drawControls() {
   $('#strip').innerHTML =
     btn('return', settings.id ? 'Return to score' : 'Clear graphic', 'rotate-ccw') +
@@ -154,24 +314,7 @@ function drawControls() {
     )
   $('#themeLabel').textContent = settings.theme
   const current = day.past.find((g) => g.id === settings.id)
-  $('#liveControls').innerHTML = settings.id
-    ? panel(
-        'Match graphics',
-        row(...cards.map((c) => btn('card:' + c, cardNames[c] || c))) +
-          '<p>Available graphics follow the published scorecard.</p>',
-        btn('disconnect', 'Disconnect', 'x', 'plain'),
-      )
-    : panel(
-        'Broadcast graphics',
-        `<div class="quickScenes">${[
-          ['leaders:runs', 'Top batters', 'star'],
-          ['leaders:wickets', 'Top bowlers', 'target'],
-          ['results:0', 'Results', 'history'],
-        ]
-          .map(([k, v, i]) => `<button data-a="show:${k}">${ico(i)}${v}</button>`)
-          .join('')}</div>`,
-        btn('@Output', 'Output', 'sliders-horizontal', 'plain'),
-      )
+  drawDeck()
   if (current && !notice) $('#heroDetails').textContent = current.result
   icons()
   preview()
@@ -207,19 +350,30 @@ window.addEventListener('message', (e) => {
     return
   notice = e.data
   if ($('.screen .canvas').hidden) {
-    $('#heroStatus').textContent = e.data.message
-    $('#heroDetails').textContent = e.data.details
+    $('#heroStatus').title = $('#heroStatus').textContent = e.data.message
+    $('#heroDetails').title = $('#heroDetails').textContent = e.data.details
   }
-  for (const n of document.querySelectorAll('[data-a^="card:"]')) {
-    const k = n.dataset.a.slice(5)
-    if (e.data.available?.[k] !== undefined) n.disabled = !e.data.available[k]
+  updateDeck()
+  const match = notice.match
+  if (!match || !settings.id || notice.id !== settings.id) return
+  const tile = document.querySelector('.game.now[data-match="' + settings.id + '"]')
+  if (!tile) return
+  for (const total of match.totals) {
+    const team = tile.querySelector('[data-team="' + total.teamId + '"]')
+    if (team) {
+      team.querySelector('small').textContent = total.ov
+      team.querySelector('strong').textContent = total.score
+    }
   }
+  tile.querySelector('.livePill').textContent = match.ended ? 'FINAL' : 'LIVE'
+  const foot = tile.querySelector('.gameFoot span')
+  if (match.error || match.summary) foot.textContent = match.error || match.summary
 })
 function fixture(g) {
   const past = g.status === 'past',
     live = g.status === 'live'
-  return `<article class="game ${live ? 'now' : ''}"><div class="meta">${live ? '<span class="livePill">LIVE</span>' : ''}${esc([date(g.date), g.stage, g.overs ? g.overs + ' overs' : ''].filter(Boolean).join('   ·   '))}<span class="push"></span>#${esc(g.id)}</div>
- ${g.teams.map((t) => `<div class="opponent">${crest(side(t))}<b>${esc(t.name)}</b><span class="push"></span><small>${g.innings?.find((x) => x.teamId === t.id)?.ov || ''}</small><strong>${esc(t.score || '')}</strong></div>`).join('')}
+  return `<article data-match="${esc(g.id)}" class="game ${live ? 'now' : ''}"><div class="meta">${live ? '<span class="livePill">LIVE</span>' : ''}${esc([date(g.date), g.stage, g.overs ? g.overs + ' overs' : ''].filter(Boolean).join('   ·   '))}<span class="push"></span>#${esc(g.id)}</div>
+ ${g.teams.map((t) => `<div class="opponent" data-team="${+t.id}">${crest(side(t))}<b>${esc(t.name)}</b><span class="push"></span><small>${g.innings?.find((x) => x.teamId === t.id)?.ov || ''}</small><strong>${esc(t.score || '')}</strong></div>`).join('')}
  <div class="gameFoot"><span>${esc(g.result || (past ? 'Completed' : live ? 'In progress' : 'Upcoming'))}</span>${past ? btn('view:' + g.id, 'Scorecard', '', 'plain') + show('result:' + g.id) : show('intro:' + g.id, 'Intro') + btn('connect:' + g.id, live ? 'Show live' : 'Follow', 'radio', 'primary')}</div></article>`
 }
 const heading = (t, sub, right = '') =>
@@ -285,6 +439,11 @@ function results() {
     if (!x) continue
     html += panel(x.title, table(x.head, x.rows), show(k + ':' + g.id + ':' + inning))
   }
+  const detail = ['compare', 'toss', 'fall', 'extras'].map((k, i) => {
+    const key = k + ':' + g.id + (i > 1 ? ':' + inning : '')
+    return Matchday.scene(day, key, branding) ? show(key, ['Compare', 'Toss', 'Wickets', 'Extras'][i]) : ''
+  })
+  html += row(...detail)
   if (inn.lineup?.length)
     html += panel(
       'Match lineup',
@@ -401,12 +560,16 @@ function select(patch, clear = true) {
       ...patch,
     }
     const revision = await api('program', JSON.stringify({ settings: next, rev }))
+    if (settings.id !== next.id) {
+      bank = 'Quick'
+      if (notice?.id !== next.id) notice = null
+    }
     settings = next
     rev = revision
     if (dialog.open) dialog.close()
     clearTimeout(expire)
     if ((settings.feature || settings.card) && !settings.hold)
-      expire = setTimeout(() => select({}).catch((e) => toast(e.message)), 10020)
+      expire = setTimeout(() => select({ hidden: settings.hidden }).catch((e) => toast(e.message)), 10020)
     if (page === 'Output') draw()
     else drawControls()
   })
@@ -415,9 +578,10 @@ function select(patch, clear = true) {
 }
 async function cardAction(c) {
   if (!settings.id) return toast('Select a match first.')
-  const { game } = await api('padne-data')
-  if (!game) return toast('Waiting for a scorecard.')
+  if (notice?.id !== settings.id || !notice.available?.[c]) return toast('Waiting for published figures.')
   if (c === 'Player card') {
+    const { game } = await api('padne-data')
+    if (!game) return toast('Waiting for a scorecard.')
     if (!game.profiles.length) return toast('No player figures yet.')
     return modal(
       'Choose a performance',
@@ -444,7 +608,6 @@ async function cardAction(c) {
         .join(''),
     )
   }
-  if (notice?.available?.[c] === false) return toast('Waiting for published figures.')
   return select({ card: c })
 }
 function browse() {
@@ -477,6 +640,11 @@ async function action(id) {
     case 'copy':
       await navigator.clipboard.writeText(link())
       return toast('vMix browser URL copied')
+    case 'bank':
+      bank = k
+      if (k === 'Replay' && focusId) replayId = focusId
+      drawDeck()
+      return icons()
     case 'show':
       return select({ feature: value })
     case 'connect':
@@ -504,18 +672,13 @@ async function action(id) {
     case 'expand':
       return document.fullscreenElement ? document.exitFullscreen() : $('.screen').requestFullscreen()
     case 'keys':
-      return modal(
-        'Broadcast shortcuts',
-        table(
-          ['Key', 'Graphic'],
-          [
-            ...Object.entries(shortcuts),
-            ['Esc', 'Return to score'],
-            ['Space', 'Hide or show output'],
-            ['Ctrl + Shift + X', 'Clear all'],
-          ],
-        ),
-      )
+      editingKey = -1
+      return keyDialog()
+    case 'bind':
+      editingKey = +k
+      return keyDialog()
+    case 'defaultKeys':
+      return saveKeys(defaultKeys)
     case 'find':
       return modal(
         'Find a Padne match',
@@ -575,7 +738,30 @@ document.onclick = (e) => {
   if (n) run(n.dataset.a)
 }
 document.onkeydown = (e) => {
+  const keyName = e.key.toUpperCase()
+  const plain = !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.altKey
+  if (
+    dialog.open &&
+    dialog.querySelector('.keyMap') &&
+    editingKey >= 0 &&
+    plain &&
+    !e.repeat &&
+    !e.isComposing &&
+    /^[A-Z0-9=-]$/.test(keyName)
+  ) {
+    e.preventDefault()
+    const next = [...bankKeys]
+    const prev = next.indexOf(keyName)
+    if (prev >= 0) next[prev] = next[editingKey]
+    next[editingKey] = keyName
+    return saveKeys(next.join(''))
+  }
   if (!settings || e.repeat || e.isComposing || dialog.open || e.target.closest('input,select')) return
+  if (plain && keyName.length === 1 && bankKeys.includes(keyName)) {
+    const key = document.querySelectorAll('.cueGrid .cue')[bankKeys.indexOf(keyName)]
+    if (key && !key.disabled) key.click()
+    return
+  }
   const id =
     e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'x'
       ? 'clear'
@@ -605,6 +791,8 @@ async function sync(force = false) {
       if (!day.past.some((g) => g.id === focusId)) focusId = ''
       if (!day.teams.some((t) => t.id === chosenSquad)) chosenSquad = 0
       browse()
+      drawDeck()
+      icons()
       preview()
     }
     syncLabel()

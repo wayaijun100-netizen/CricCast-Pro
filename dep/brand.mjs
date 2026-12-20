@@ -10,6 +10,6 @@ let v=R.Resource.VersionInfo.fromEntries(res.entries)[0]
 for(let lang of v.getAllLanguagesForStringValues()){
  v.setStringValues(lang,{FileDescription:'CricCast Pro',ProductName:'CricCast Pro',InternalName:'CricCast Pro',OriginalFilename:'CricCast Pro.exe',CompanyName:'CricCast Pro',LegalCopyright:'CricCast Pro / Electron contributors'})
 }
-v.setFileVersion(2,1,0,0);v.setProductVersion(2,1,0,0);v.outputToResourceEntries(res.entries)
+v.setFileVersion(2,2,0,0);v.setProductVersion(2,2,0,0);v.outputToResourceEntries(res.entries)
 res.outputResource(exe)
 fs.writeFileSync('win/CricCast Pro.exe',Buffer.from(exe.generate()))

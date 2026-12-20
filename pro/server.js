@@ -18,6 +18,16 @@ const liveCards = [
   'Bowling card',
   'Match result',
   'Player card',
+  'Run rate',
+  'This over',
+  'Last over',
+  'Last wicket',
+  'Fall of wickets',
+  'Extras',
+  'Boundaries',
+  'Toss',
+  'Venue',
+  'Bowling analysis',
 ]
 function selection(x) {
   if (
@@ -87,6 +97,8 @@ exports.start = async function (dir, port = 5050) {
     }
   }
   let state = program(settings)
+  // One-way LAN cue. Only the authenticated desk can change the program.
+  const viewers = new Set()
   const token = crypto.randomUUID()
   const send = (r, o) => r.end(JSON.stringify(o))
   const local = '127.0.0.1:' + port
@@ -117,6 +129,17 @@ exports.start = async function (dir, port = 5050) {
         }
         r.writeHead(200, { 'Content-Type': image.type, 'Cache-Control': 'private, max-age=3600' })
         return r.end(image.bytes)
+      }
+      if (p === '/padne-cues' && q.method === 'GET') {
+        r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+        r.write('retry: 1500\ndata: ready\n\n')
+        viewers.add(r)
+        const timer = setInterval(() => r.write(': ping\n\n'), 15000)
+        r.on('close', () => {
+          clearInterval(timer)
+          viewers.delete(r)
+        })
+        return
       }
       if (p === '/padne-data') {
         r.setHeader('Content-Type', 'application/json')
@@ -198,6 +221,7 @@ exports.start = async function (dir, port = 5050) {
         fs.renameSync(file + '.new', file)
         settings = next
         state = output
+        for (const viewer of viewers) viewer.write('data: cue\n\n')
         return send(r, ++rev)
       }
       r.writeHead(404)

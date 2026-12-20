@@ -4,7 +4,11 @@ let game,
   deadline = 0,
   rows = [],
   key = '',
-  pending = false
+  pending = false,
+  again = false,
+  sourceId = '',
+  match,
+  resume
 function draw() {
   const now = Date.now() + delta
   if (game && Date.now() < deadline) paint(root, game, 'live', now)
@@ -12,20 +16,30 @@ function draw() {
 }
 function publish(message, details = '', available = {}) {
   if (parent !== window)
-    parent.postMessage({ source: 'padne-live', message, details, available }, location.origin)
+    parent.postMessage(
+      { source: 'padne-live', message, details, available, id: sourceId, match },
+      location.origin,
+    )
 }
 function receive(data) {
   delta = data.clock - Date.now()
   const g = data.game
+  sourceId = data.id
+  match = g
+    ? { totals: g.totals, summary: g.summary, ended: g.ended, age: data.age, error: data.error }
+    : null
+  resume = null
   if (data.scene) {
     deadline = Date.now() + 45000
     game = data.scene
+    if (g && game.until) resume = { ...data, scene: null, received: Date.now() }
     draw()
     return publish(
       'Showing · ' + (game.special.caption || game.special.title),
       g
         ? 'Return to ' + g.s.bat.name + ' · ' + g.s.score
         : 'Select Clear graphic to return to transparent output.',
+      g?.available,
     )
   }
   if (!g) {
@@ -53,23 +67,12 @@ function receive(data) {
     .filter(Boolean)
     .join('  ·  ')
   publish(
-    info,
+    g.card && !data.hidden ? 'Showing · ' + g.card + '  /  ' + s.bat.code + ' ' + s.score : info,
     g.result ||
       [s.p?.name, s.u?.name, s.q?.name ? 'Bowling · ' + s.q.name : '', s.target ? 'Target ' + s.target : '']
         .filter(Boolean)
         .join('   /   '),
-    {
-      'Player card': !!g.profiles.length,
-      Striker: !!s.p,
-      'Non-striker': !!s.u,
-      Bowler: !!s.q,
-      Partnership: !!s.p && !!s.u,
-      'Match result': g.ended,
-      'Bowling card': !!s.bowlers.length,
-      'Batting card': !!s.batters.length,
-      'Playing XI': !!s.bat.players.length,
-      'Opposition XI': !!s.bowl.players.length,
-    },
+    g.available,
   )
   deadline = Date.now() + (g.ended ? 60000 : 45000 - data.age)
   g.external = true
@@ -85,7 +88,7 @@ function receive(data) {
   g.batterRows = rows
   const empty = { name: '—', r: '', b: '' }
   if (g.ended) {
-    const final = g.innings.map((a) => ({
+    const final = (g.totals.length ? g.totals : g.innings).map((a) => ({
       name: [s.bat, s.bowl].find((t) => t.name === a.bat.name)?.code || a.bat.name,
       r: a.score,
       b: a.ov + ' ov',
@@ -102,7 +105,10 @@ function receive(data) {
   draw()
 }
 async function poll() {
-  if (pending) return
+  if (pending) {
+    again = true
+    return
+  }
   pending = true
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 3500)
@@ -111,10 +117,15 @@ async function poll() {
     if (!response.ok) throw Error()
     receive(await response.json())
   } catch {
+    match = null
     publish('Local server disconnected · retrying')
   } finally {
     clearTimeout(timer)
     pending = false
+    if (again) {
+      again = false
+      poll()
+    }
   }
 }
 document.addEventListener(
@@ -135,17 +146,30 @@ setInterval(() => {
   }
   if (game.queue.length || game.until || game.sponsor) {
     if (game.until && now >= game.until) {
-      if (game.special) {
+      if (resume) {
+        const elapsed = Date.now() - resume.received
+        if (resume.game.ended || resume.age + elapsed < 45000) {
+          receive({ ...resume, clock: now, age: resume.age + elapsed })
+          return
+        }
+      }
+      if (game.special && !game.s) {
         game = null
         draw()
         return
       }
       game.until = 0
       game.card = ''
+      delete game.special
     }
     game.queue = game.queue.filter((e) => e.end > now)
     draw()
   }
 }, 120)
 poll()
+// Ball data keeps refreshing independently of the immediate graphics channel.
+if (window.EventSource) {
+  const cues = new EventSource('/padne-cues')
+  cues.onmessage = poll
+}
 setInterval(poll, 600)
