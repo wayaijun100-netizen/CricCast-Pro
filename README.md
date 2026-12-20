@@ -1,10 +1,10 @@
-# CricCast Pro 2.3.0 · Padne Broadcast
+# CricCast Pro 2.4.0 · Padne Broadcast
 
 This edition of CricCast follows [Star of Padne](https://cricheroes.com/tournament/2332674/star-of-padne-arts&sports-club-thanveer-ali-memorial-cricket-tournament/matches/live-matches). The organizer has sole control of the schedule, scoring and results. This branch has no match editor, run buttons, local points controls or score-changing hotkeys. CricCast draws its own graphics from published figures.
 
-![CricCast Pro 2.3.0 showing the Current tab and the scorebar for the Malabar GS Pedena match](docs/CricCast-Studio.png)
+![CricCast Pro 2.4.0 showing the Current tab and the scorebar for the Malabar GS Pedena match](docs/CricCast-Studio.png)
 
-[Download the Windows x64 installer](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/download/v2.3.0-padne/CricCast-Pro-2.3.0-Padne-Broadcast-x64.exe) · [View the broadcast gallery](#broadcast-gallery)
+[Download the Windows x64 installer](https://github.com/wayaijun100-netizen/CricCast-Pro/releases/download/v2.4.0-padne/CricCast-Pro-2.4.0-Padne-Broadcast-x64.exe) · [View the broadcast gallery](#broadcast-gallery)
 
 This is the unsigned Padne tournament edition. After upgrading, refresh the vMix browser input once to load the new graphics.
 
@@ -30,6 +30,12 @@ Each tab has 12 positions. Click a tile or press the key printed on it. Unavaila
 | Replay | Pick a finished match and show its result, player award, comparison, toss, batting, bowling, wickets or extras for either innings. |
 
 The server pushes each scorecard update and graphics command to the desk and vMix over the local network. A fallback checks for updates when the stream is unavailable. The desk and viewers share one upstream scorecard request at a time.
+
+### Reading the scorebar
+
+**Batting** on the left and **Bowling** on the right each show the team’s full name and short code. The two crests follow the same order. When the organizer updates the innings, both sides switch automatically. The middle strip shows the run rate, chase equation, break or result. Saved Compact layouts show two stacked **BAT** and **BOWL** rows.
+
+Use **Match day → Current → Test scorebar** to check the layout privately between matches.
 
 ### Current and player cards
 
@@ -78,7 +84,7 @@ The studio monitor shows how the graphics look over a stadium background. The vM
 | **Tournament leaders** | **Match result** |
 | [![Top eight run scorers in the Neon Strike theme](docs/Tournament.png)](docs/Tournament.png) | [![Town Madakkara beat SPU Payyanur by seven runs](docs/padne/Match-result.png)](docs/padne/Match-result.png) |
 
-[Open the transparent 1920 × 1080 scorebar](docs/padne/Live-scorebar.png) from a replay of the Strikers Udinoor chase against Universal Padne.
+[Open the transparent 1920 × 1080 scorebar](docs/padne/Live-scorebar.png) with both team names from a recorded Malabar GS Pedena vs Thakwa Cricketers match.
 
 ## Published data
 

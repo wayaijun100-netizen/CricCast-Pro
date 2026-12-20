@@ -43,7 +43,7 @@
   mix-blend-mode: screen;
   opacity: 0.6;
 }
-.canvas :is(.board, .pcard, .bugbar):before {
+.canvas :is(.board, .pcard, .scoreSeam):before {
   content: '';
   position: absolute;
   z-index: 4;
@@ -55,7 +55,18 @@
   filter: drop-shadow(0 0 8px var(--sc));
   animation: tracer calc(3.4s * var(--speed)) ease-in-out infinite;
 }
-.canvas .bugbar:before {
+/* Keep the moving glint inside the seam and fade it before the angled ends. */
+.canvas .scoreSeam {
+  position: absolute;
+  z-index: 4;
+  inset: 0 28.38px 0 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 4%, black 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 4%, black 96%, transparent);
+}
+.canvas .compact .scoreSeam {
+  right: 0;
+}
+.canvas .scoreSeam:before {
   bottom: 39px;
   height: 3px;
 }

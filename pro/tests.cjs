@@ -984,3 +984,24 @@ test('The combined batting card follows innings changes and suppresses missing b
   assert.ok(!Matchday.liveScenes(second)['Batting pair'])
   assert.ok(!Matchday.liveScenes(get(1, { sb: batters.sb }))['Batting pair'])
 })
+test('Scorebar pairs both team codes and full names with the current innings roles', () => {
+  const source = require('node:fs').readFileSync(require.resolve('./web/art.js'), 'utf8')
+  const render = require('node:vm').runInNewContext(source + '\nscorebar', { overs })
+  const { s } = Matchday.scene(catalog, 'finalbar:' + catalog.past[0].id)
+  const first = { ...s.bat, name: 'Stars & Strikers', code: 'S&S' }
+  const second = { ...s.bowl, name: 'Padne <XI>', code: 'PDN' }
+  for (const mode of ['Standard', 'Compact']) {
+    for (const swap of [false, true]) {
+      const [bat, bowl] = swap ? [second, first] : [first, second]
+      const html = render({ mode, style: { size: 100, bottom: 5 }, m: { bpo: 6 }, s: { ...s, bat, bowl } })
+      const ribbon = (side) => html.split(`class="teamRibbon ${side}"`)[1].split('</div></div></div>')[0]
+      const a = ribbon('bat'),
+        b = ribbon('bowl')
+      assert.match(a, mode === 'Compact' ? />Bat</ : />Batting</)
+      assert.match(b, mode === 'Compact' ? />Bowl</ : />Bowling</)
+      assert.match(swap ? b : a, />S&amp;S<.*>Stars &amp; Strikers/)
+      assert.match(swap ? a : b, />PDN<.*>Padne &lt;XI&gt;/)
+      assert.match(html, /FINAL/)
+    }
+  }
+})

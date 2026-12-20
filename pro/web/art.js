@@ -8,10 +8,10 @@ const safe = (v) => (/^\/media\/[a-f0-9]{64}$/.test(v) ? v : ''),
   color = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : '#9951ff')
 const logo = `<svg viewBox="0 0 54 48" class="brand"><path fill="#b479ff" d="M16 3h36l-7 11H22L11 32H0z"/><path fill="#8345ff" d="m24 18 17 0-6 10h-6l-4 6h19l-7 11H6z"/><path fill="#fff" d="m40 22 12 6-20 2z"/></svg>`
 const img = (src, cls = '') => (safe(src) ? `<img class="${cls}" src="${src}">` : '')
-function crest(t) {
+function crest(t, code = (t.code || '').slice(0, 3)) {
   if (safe(t.logo)) return img(t.logo, 'crest')
   return `<svg viewBox="0 0 80 80" class="crest" style="color:${color(t.color)}"><path d="M40 3 74 16 69 53 40 76 10 53 6 16Z" fill="#0b0b18" stroke="currentColor" stroke-width="4"/>
- ${t.logo === 'shark' ? '<path fill="currentColor" d="M2 55Q18 32 35 30Q36 19 25 8Q48 12 53 29L78 21 67 35 73 47 55 42Q29 43 15 61L29 46Z"/><path fill="white" d="M16 51 37 41 24 54 55 48 38 61Z"/><path d="m23 36 12-3-5 5Z"/>' : t.logo === 'viper' ? '<path fill="currentColor" d="M0 14 40 23 80 14 64 35 60 48 47 60 54 37 40 43 26 37 33 60 20 48 16 35Z"/><path fill="white" d="m16 24 19 8-8 1zm48 0-19 8 8 1zM32 48l8 4 8-4-8 17z"/>' : `<text x="40" y="49" font-size="24" font-weight="900" text-anchor="middle" fill="currentColor">${esc(t.code.slice(0, 3))}</text>`}</svg>`
+ ${t.logo === 'shark' ? '<path fill="currentColor" d="M2 55Q18 32 35 30Q36 19 25 8Q48 12 53 29L78 21 67 35 73 47 55 42Q29 43 15 61L29 46Z"/><path fill="white" d="M16 51 37 41 24 54 55 48 38 61Z"/><path d="m23 36 12-3-5 5Z"/>' : t.logo === 'viper' ? '<path fill="currentColor" d="M0 14 40 23 80 14 64 35 60 48 47 60 54 37 40 43 26 37 33 60 20 48 16 35Z"/><path fill="white" d="m16 24 19 8-8 1zm48 0-19 8 8 1zM32 48l8 4 8-4-8 17z"/>' : `<text x="40" y="49" font-size="${Math.min(24, 72 / code.length)}" font-weight="900" text-anchor="middle" fill="currentColor">${esc(code)}</text>`}</svg>`
 }
 function portrait(p) {
   if (location.pathname === '/padne-live' && /^\/padne-photo\/[a-f0-9]{64}$/.test(p.photo))
@@ -125,9 +125,24 @@ const family = {
   ],
 }
 const group = (c) => Object.keys(family).find((k) => family[k].includes(c)) || 'Events'
+function teamRibbon(team, side, compact) {
+  const role = side === 'bat' ? (compact ? 'Bat' : 'Batting') : compact ? 'Bowl' : 'Bowling'
+  return `<div class="teamRibbon ${side}"><div class="teamRole">${role}</div><div class="teamCode">${esc(team.code)}</div><div class="scoreText"><div>${esc(team.name)}</div></div></div>`
+}
+// Measure unscaled text once per change. Keep the scorebar and both role tags fixed.
+function fitScoreText(el) {
+  const sizes = Array.from(el.querySelectorAll('.scoreText'), (box) => [
+    box.firstElementChild,
+    Math.min(1, box.clientWidth / (box.firstElementChild.offsetWidth || 1)),
+  ])
+  for (const [text, scale] of sizes) text.style.transform = scale < 1 ? `scaleX(${scale})` : ''
+}
 function scorebar(o) {
   const { s, m, style: v } = o
-  let line = s.feedLine
+  const compact = o.mode === 'Compact'
+  const bat = teamRibbon(s.bat, 'bat', compact)
+  const bowl = teamRibbon(s.bowl, 'bowl', compact)
+  const line = s.feedLine
     ? esc(s.feedLine)
     : s.free
       ? 'FREE HIT'
@@ -135,22 +150,22 @@ function scorebar(o) {
         ? outcome(s) || 'End of innings'
         : s.target
           ? `Need ${s.need} off ${s.left}   •   RRR ${s.rrr}`
-          : `CRR  ${s.crr}   <i></i>   ${s.l < m.pp * m.bpo ? 'POWERPLAY' : 'VS  ' + esc(s.bowl.code)}`
+          : `CRR  ${s.crr}${s.l < m.pp * m.bpo ? ' <i></i> POWERPLAY' : ''}`
   const lower = o.batterRows?.[1] === s.x
   const marker = s.noStrike ? '' : `<em class="${lower ? 'lower' : ''}">▶</em>`
   const person = (p, lead = '') =>
     `<div>${lead} <span>${esc(p.name)}</span><b>${p.r} <small>${p.b}</small></b></div>`
-  return `<div class="bugbar ${o.mode === 'Compact' ? 'compact' : v.strip === 'Aligned' ? 'aligned' : ''}" style="bottom:${+v.bottom}%;transform:translateX(-50%) scale(${v.size / 100})">
- <div class="plate"><div class="texture"></div>${crest(s.bat)}<strong>${esc(s.bat.code)}</strong></div>
+  return `<div class="bugbar ${compact ? 'compact' : v.strip === 'Aligned' ? 'aligned' : ''}" style="bottom:${+v.bottom}%;transform:translateX(-50%) scale(${v.size / 100})">
+ <div class="plate"><div class="texture"></div>${compact ? bat + bowl : crest(s.bat, s.bat.code) + '<strong>VS</strong>' + crest(s.bowl, s.bowl.code)}</div>
  <div class="runs"><strong>${s.score}</strong><span>${s.ov} <small>OV</small></span></div>
  <div class="batting">${person(lower ? s.u : s.p, marker)}${person(lower ? s.p : s.u)}</div>
  <div class="bowling"><div><span>${esc(s.q.name)}</span><b>${s.q.missing ? '' : `${s.q.w}-${s.q.r} <small>${overs(s.q.b, m.bpo)}</small>`}</b></div><div class="dots">${balls(s.over, m.bpo)}</div></div>
- <div class="scoreline">${line}</div></div>`
+ <i class="scoreSeam"></i><div class="scoreline">${compact ? '' : bat}<div class="scoreText matchLine"><div>${line}</div></div>${compact ? '' : bowl}</div></div>`
 }
 // Preserve the live score, strike marker, separators and existing delivery animations.
 function patchScore(node, next) {
   if (node.isEqualNode(next)) return
-  if (node.classList.contains('plate')) {
+  if (node.classList.contains('plate') && !node.querySelector('.teamRibbon')) {
     node.replaceChildren(...next.childNodes)
     return
   }
@@ -604,7 +619,8 @@ function paint(root, o, route = 'live', now = Date.now()) {
       el.style.setProperty('--bar-scale', v.size / 100)
       el._scale = v.size
     }
-    if (el._k !== html && el.firstChild && el._mode === o.mode) {
+    const changed = el._k !== html
+    if (changed && el.firstChild && el._mode === o.mode) {
       const temp = document.createElement('div')
       temp.innerHTML = html
       let old = el.firstChild,
@@ -614,6 +630,10 @@ function paint(root, o, route = 'live', now = Date.now()) {
       patchScore(old, next)
       el._k = html
     } else put('.score', html)
+    if (changed) {
+      fitScoreText(el)
+      if (document.fonts.status === 'loading') document.fonts.ready.then(() => fitScoreText(el))
+    }
     el._mode = o.mode
   } else put('.score', '')
   root.querySelector('.score').style.opacity = all && (present || event) ? 0 : 1

@@ -159,12 +159,12 @@ body.output {
   opacity: 0.77;
 }
 .plate .crest {
-  width: 100px;
-  height: 100px;
+  width: 92px;
+  height: 92px;
   filter: drop-shadow(1px 2px 2px #000a);
 }
 .plate strong {
-  font-size: 59px;
+  font-size: 32px;
   text-shadow: 1px 2px 6px #000;
 }
 .bugbar .runs {
@@ -243,8 +243,10 @@ body.output {
 .scoreline {
   position: absolute;
   bottom: 0;
-  left: 10%;
-  right: 10%;
+  left: 0;
+  right: 28.38px;
+  display: grid;
+  grid-template-columns: 1fr 520px 1fr;
   height: 40px;
   text-align: center;
   line-height: 40px;
@@ -252,7 +254,91 @@ body.output {
   font-size: 26px;
   text-transform: uppercase;
   background: linear-gradient(90deg, #181b31, #292352, #181b31);
-  clip-path: polygon(0 0, 100% 0, 98% 100%, 2% 100%);
+  /* Continue the bevel of the 473px bowling panel. */
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10.32px) 100%, 10.32px 100%);
+}
+.teamRibbon {
+  --role: var(--ac);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 22px;
+  background: linear-gradient(105deg, #0a0c20, #14162f);
+  font:
+    28px/1 Sport,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.teamRibbon.bowl {
+  --role: var(--sc);
+}
+.scoreline .teamRibbon.bowl {
+  flex-direction: row-reverse;
+}
+.teamRole {
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 100%;
+  margin-left: -22px;
+  color: #090c1d;
+  background: var(--role);
+  background: color-mix(in srgb, var(--role) 74%, white);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%);
+  font:
+    900 19px/1 Inter,
+    sans-serif;
+}
+.scoreline .bowl .teamRole {
+  margin: 0 -22px 0 0;
+}
+.teamCode {
+  color: var(--role);
+  color: color-mix(in srgb, var(--role) 60%, white);
+  font-size: 30px;
+}
+.scoreline .teamCode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scoreline .bowl .teamCode {
+  flex-direction: row-reverse;
+}
+.scoreline .teamCode::after {
+  content: '';
+  width: 2px;
+  height: 22px;
+  background: #ffffff50;
+  transform: skewX(-14deg);
+}
+.scoreText {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.scoreText > div {
+  flex: none;
+  transform-origin: left;
+}
+.scoreline .bowl .scoreText {
+  justify-content: flex-end;
+}
+.scoreline .bowl .scoreText > div {
+  transform-origin: right;
+}
+.matchLine {
+  justify-content: center;
+  margin: 0 18px;
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+.matchLine > div {
+  transform-origin: center;
 }
 .scoreline i {
   display: inline-block;
@@ -306,17 +392,35 @@ body.output {
 .compact .bowling {
   display: none !important;
 }
-/* Meet the 6% bevel on the 473px bowling panel without shifting the text. */
-.aligned .scoreline {
-  left: 0;
-  right: 28.38px;
-  padding-left: 28.38px;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10.32px) 100%, 10.32px 100%);
-}
 .compact .scoreline {
-  font-size: 21px;
-  left: 0;
+  grid-template-columns: 1fr;
   right: 0;
+}
+.compact .plate {
+  /* Avoid a one-pixel texture leak at the half-pixel origin of the 653px bar. */
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 1px 100%);
+  flex-direction: column;
+  gap: 4px;
+}
+.compact .teamRibbon {
+  width: 100%;
+  height: 39px;
+  gap: 8px;
+  padding: 0 8px 0 0;
+  font-size: 21px;
+}
+.compact .teamRole {
+  margin: 0;
+  width: 54px;
+  font-size: 15px;
+  clip-path: none;
+}
+.compact .teamCode {
+  font-size: 23px;
+  min-width: 34px;
+}
+.compact .matchLine {
+  font-size: 21px;
 }
 .pcard,
 .board {
