@@ -81,7 +81,8 @@ function createDirectory(dir, fetchPage = read) {
   const file = path.join(dir, 'padne-results.json')
   const past = new Map(require('./padne-results.json').map((m) => [m.id, m]))
   const cache = { live: [], upcoming: [], checked: 0, warning: '', busy: false }
-  let last = 0,
+  let lastFull = 0,
+    last = 0,
     job
   try {
     for (const m of JSON.parse(fs.readFileSync(file, 'utf8')))
@@ -91,12 +92,12 @@ function createDirectory(dir, fetchPage = read) {
     fs.writeFileSync(file + '.new', JSON.stringify([...past.values()].filter((m) => m.innings)))
     fs.renameSync(file + '.new', file)
   }
-  async function sync() {
+  async function sync(full) {
     cache.busy = true
     let errors = 0
     try {
       const results = await Promise.allSettled(
-        ['live', 'upcoming', 'past'].map(async (status) => {
+        (full ? ['live', 'upcoming', 'past'] : ['live']).map(async (status) => {
           const page = await fetchPage(padneEvent.source.replace('live-matches', status + '-matches'))
           return listings(page, status)
         }),
@@ -133,6 +134,7 @@ function createDirectory(dir, fetchPage = read) {
           }
         }
       }
+      if (full) lastFull = Date.now()
       if (!errors) cache.checked = Date.now()
       cache.warning = errors ? 'Some updates unavailable · showing saved data' : ''
     } finally {
@@ -142,7 +144,8 @@ function createDirectory(dir, fetchPage = read) {
     }
   }
   function refresh(force = false) {
-    if (!job && Date.now() - last >= (force ? 5000 : 60000)) job = sync()
+    if (!job && Date.now() - last >= (force ? 3000 : 12000))
+      job = sync(force || Date.now() - lastFull >= 55000)
     return job
   }
   function view() {
@@ -161,6 +164,9 @@ function createDirectory(dir, fetchPage = read) {
       })),
     }
   }
-  return { view, refresh }
+  function pathForMatch(id) {
+    return [...cache.live, ...cache.upcoming].find((m) => m.id === id)?.path
+  }
+  return { view, refresh, pathForMatch }
 }
 module.exports = { createDirectory, listings, completed, dateIndia }

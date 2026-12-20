@@ -164,7 +164,8 @@ function parse(html, id) {
   const m = field(text, 'miniScorecard')?.data || field(text, 'summaryData')?.data
   if (!m || String(m.match_id) !== id || +m.tournament_id !== padneEvent.id)
     throw Error('No verified Padne scorecard')
-  const cards = field(text, 'scoreCardData') || []
+  const details = field(text, 'scoreCardData')
+  const cards = Array.isArray(details) ? details : []
   const sides = [m.team_a, m.team_b]
   const inning = +m.current_inning || 1
   const inn = (t) => t.innings?.find((x) => +x.inning === inning)
@@ -284,6 +285,7 @@ function parse(html, id) {
   return {
     id,
     inning,
+    teamOrder: sides.map((t) => +t.id),
     s,
     innings,
     profiles,
@@ -333,18 +335,24 @@ function rosters() {
       })
       .catch(() => {})
       .finally(() => {
-        rosterNext = Date.now() + 180000
+        rosterNext = Date.now() + 60000
         rosterBusy = false
       })
   }
   return squads
 }
-function createFeed() {
+// One fetch in flight for the selected match, shared by the desk and all LAN viewers.
+function nextCheck(game, failures, elapsed) {
+  if (failures) return Math.min(30000, 2000 * 2 ** failures)
+  const interval = game?.ended ? 60000 : game?.status === 'live' ? 2000 : 8000
+  return Math.max(500, interval - elapsed)
+}
+function createFeed(notify, fetchPage = read) {
   let cache = {}
   return function feed(state) {
     const control = state?.hero || {}
     const id = String(control.id || '')
-    if (cache.id !== id) cache = { id, next: 0 }
+    if (cache.id !== id) cache = { id, next: 0, path: control.sourcePath, failures: 0 }
     const entry = cache,
       now = Date.now()
     const teams = rosters()
@@ -363,7 +371,9 @@ function createFeed() {
       response.scene = {
         style: state.style,
         special,
-        card: 'Tournament',
+        ...(special.kind === 'finalbar'
+          ? { s: special.s, m: { bpo: 6 }, batterRows: [0, -1], bar: true, mode: state.mode, card: '' }
+          : { card: 'Tournament' }),
         until: control.until,
         queue: [],
         sponsors: state.sponsors || [],
@@ -375,7 +385,9 @@ function createFeed() {
       entry.busy = true
       ;(async () => {
         entry.path ||= await find(id)
-        const g = parse(await read(origin + entry.path), id)
+        const g = parse(await fetchPage(origin + entry.path), id)
+        if (entry !== cache) return
+        entry.failures = 0
         const last = entry.game
         if (
           last &&
@@ -396,12 +408,16 @@ function createFeed() {
         entry.error = ''
       })()
         .catch((e) => {
-          entry.path = null
+          entry.failures++
+          if (!entry.game || entry.failures >= 3) entry.path = null
           entry.error = e.message.startsWith('Waiting') ? e.message : 'Scorecard unavailable · retrying'
         })
         .finally(() => {
-          entry.next = Date.now() + (entry.game?.ended ? 60000 : 10000)
           entry.busy = false
+          if (entry !== cache) return
+          const delay = nextCheck(entry.game, entry.failures, Date.now() - now)
+          entry.next = Date.now() + delay
+          notify?.(delay)
         })
     }
     const age = entry.stamp ? now - entry.stamp : null
@@ -418,22 +434,41 @@ function createFeed() {
       const featured = g.profiles.filter((x) => x.teamId === t.id).map((x) => x.player)
       for (const p of [...t.players, ...featured, ...(t === s.bat ? [s.p, s.u] : [s.q])].filter(Boolean)) {
         const person = roster?.players.find((x) => x.id === p.id)
-        const custom = local?.players.find(
+        const custom = local?.players?.find(
           (x) => x.name.toLowerCase() === (person?.name || p.name).toLowerCase(),
         )
         p.photo = custom?.photo || portraitPath(p.photo || person?.photo)
         if (!p.role && !t.players.includes(p)) p.role = 'Batter'
       }
     }
+    // Start fetching the active players' portraits before a card is cued.
+    for (const p of [s.p, s.u, s.q])
+      if (p?.photo?.startsWith('/padne-photo/')) getPortrait(p.photo.split('/').pop())
     const cards = Matchday.liveScenes(g)
     g.available = Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, !!v]))
     let card = control.until && now >= control.until ? '' : control.card || ''
-    if (!g.available[card]) card = ''
-    if (card === 'Player card') {
+    if (card === 'Player card' && control.profile?.includes('-lineup-')) {
+      const [teamId, , personId] = control.profile.split('-')
+      const t = [s.bat, s.bowl].find((t) => t.id === +teamId)
+      const person = t?.players.find((p) => p.id === +personId)
+      if (person)
+        g.special = {
+          kind: 'profile',
+          team: t,
+          person,
+          title: person.name,
+          club: t.name,
+          subtitle: 'Match lineup',
+          rows: [],
+        }
+      else card = ''
+    }
+    if (!g.available[card] && !g.special) card = ''
+    if (card === 'Player card' && !g.special) {
       g.profile = g.profiles.find((x) => x.key === control.profile)
       if (!g.profile) card = ''
     }
-    if (card && cards[card] !== true) g.special = cards[card]
+    if (card && !g.special && cards[card] !== true) g.special = cards[card]
     const queue = [control.effect, control.effects && entry.effect].filter(
       (e) => e && e.end > now && e.at > (control.clear || 0),
     )
@@ -462,6 +497,8 @@ module.exports = {
   read,
   field,
   payload,
+  createFeed,
+  nextCheck,
   feed: createFeed(),
   parse,
   parseSquads,

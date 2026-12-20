@@ -727,7 +727,7 @@ test('Published squads keep duplicate names with separate player IDs and ignore 
   assert.ok(teams[0].players[1].photo)
   const saved = require('./padne-squads.json')
   assert.equal(saved.length, 14)
-  assert.equal(saved.flatMap((t) => t.players).length, 94)
+  assert.equal(saved.flatMap((t) => t.players).length, 123)
 })
 
 const Matchday = require('./web/matchday')
@@ -739,7 +739,7 @@ const catalog = {
   upcoming: [],
 }
 test('Bundled results contain both innings, the official winner and a player card for each match', () => {
-  assert.equal(new Set(catalog.past.map((g) => g.id)).size, 10)
+  assert.equal(new Set(catalog.past.map((g) => g.id)).size, 11)
   for (const g of catalog.past) {
     assert.equal(g.innings.length, 2)
     for (const [i, inn] of g.innings.entries()) {
@@ -756,7 +756,7 @@ test('Bundled results contain both innings, the official winner and a player car
     )
   }
   assert.equal(Matchday.scene(catalog, 'result:000000'), undefined)
-  assert.equal(Matchday.scene(catalog, 'results:1').rows.length, 4)
+  assert.equal(Matchday.scene(catalog, 'results:1').rows.length, 5)
   assert.equal(Matchday.scene(catalog, 'results:0').rows.length, 6)
 })
 test('Tournament totals use scorecards and preserve the source', () => {
@@ -767,7 +767,7 @@ test('Tournament totals use scorecards and preserve the source', () => {
   assert.equal(b.rows[0][2], 8)
   assert.equal(
     Matchday.leaders(catalog, 'teams').rows.reduce((a, r) => a + r[2], 0),
-    10,
+    11,
   )
   assert.equal(JSON.stringify(catalog), original)
 })
@@ -794,7 +794,7 @@ test('Read only listings use Padne IDs, accept empty pages and never switch by t
 })
 test('A closed feed stays transparent until a display selection is made', () => {
   assert.equal(Matchday.scene(catalog, ''), undefined)
-  assert.equal(Matchday.scene(catalog, 'squad:15435380:0'), undefined)
+  assert.equal(Matchday.scene(catalog, 'squad:15435433:0'), undefined)
   assert.equal(Matchday.scene(catalog, 'squad:15418508:0').people.length, 11)
 })
 
@@ -879,7 +879,7 @@ test('Cup rankings and match comparisons are calculated from finished innings on
   const show = (k) => Matchday.scene(catalog, k)
   assert.deepEqual(
     show('stats:all').rows.map((x) => x[1]),
-    [1415, 68, 68, 139],
+    [1585, 81, 80, 154],
   )
   assert.deepEqual(
     show('compare:29051839').rows.map((x) => x.slice(1)),
@@ -899,7 +899,7 @@ test('Cup rankings and match comparisons are calculated from finished innings on
   assert.equal(show('leaders:fours').rows[0][2], 10)
   assert.equal(show('leaders:high').rows[0][3], 72)
   assert.deepEqual(show('leaders:best').rows[0].slice(3, 5), [4, 7])
-  assert.equal(show('leaders:totals').rows[0][2], '105/6')
+  assert.equal(show('leaders:totals').rows[0][2], '112/7')
   for (const key of ['compare:123456', 'extras:29051839:9', 'leaders:unknown', 'fall:29051839:6'])
     assert.equal(show(key), undefined)
   assert.equal(Matchday.scene({ ...catalog, past: [] }, 'stats:all'), undefined)
@@ -908,4 +908,79 @@ test('Cup rankings and match comparisons are calculated from finished innings on
       assert.equal(inn.extras.total, inn.extras.WD + inn.extras.NB + inn.extras.B + inn.extras.LB)
       assert.equal(inn.fall.length, +inn.score.split('/')[1])
     }
+})
+
+test('The Current tab has a manual card for every published player, without invented figures', () => {
+  for (const t of catalog.teams) {
+    for (const p of t.players) {
+      const card = Matchday.scene(catalog, 'member:' + t.id + ':' + p.id)
+      assert.equal(card.person.id, p.id)
+      assert.equal(card.team.id, t.id)
+      assert.equal(card.club, t.name)
+      assert.equal(card.subtitle, card.rows.length ? 'Cup totals' : 'Squad member')
+    }
+  }
+  const empty = { ...catalog, past: [] },
+    t = catalog.teams[0],
+    p = t.players[0]
+  assert.deepEqual(Matchday.scene(empty, 'member:' + t.id + ':' + p.id).rows, [])
+  assert.equal(Matchday.scene(catalog, 'member:15435433:' + p.id), undefined)
+  assert.equal(Matchday.scene(catalog, 'member:' + t.id + ':0'), undefined)
+})
+test('Every replay scorebar identifies the game as final and follows actual innings order', () => {
+  for (const g of catalog.past) {
+    const bar = Matchday.scene(catalog, 'finalbar:' + g.id)
+    assert.equal(bar.kind, 'finalbar')
+    assert.match(bar.s.feedLine, /^FINAL/)
+    assert.equal(bar.s.bat.id, g.innings[1].teamId)
+    assert.equal(bar.s.p.r, g.innings[0].score)
+    assert.equal(bar.s.u.r, g.innings[1].score)
+    assert.equal(bar.s.noStrike, true)
+  }
+  assert.equal(Matchday.scene(catalog, 'finalbar:99999'), undefined)
+})
+test('Position control preserves the native frame and only offsets the scorebar', () => {
+  const style = { size: 100, bottom: 5, mode: 'Standard' }
+  assert.deepEqual(Matchday.place(style), { scoreX: 0, scoreY: 0 })
+  assert.deepEqual(Matchday.place(style, -55, -521), { scoreX: -55, scoreY: -521 })
+  assert.deepEqual(Matchday.place(style, 9999, -9999), { scoreX: 136, scoreY: -836 })
+  assert.deepEqual(Matchday.place(style, -9999, 9999), { scoreX: -136, scoreY: 14 })
+  assert.deepEqual(style, { size: 100, bottom: 5, mode: 'Standard' })
+  assert.ok(Matchday.bounds({ ...style, mode: 'Compact' }).right > 136)
+})
+test('The live interval includes network time, avoids overlaps and backs off on errors', () => {
+  const game = { status: 'live' }
+  assert.equal(hero.nextCheck(game, 0, 350), 1650)
+  assert.equal(hero.nextCheck(game, 0, 4100), 500)
+  assert.equal(hero.nextCheck(game, 1, 100), 4000)
+  assert.equal(hero.nextCheck(game, 5, 100), 30000)
+  assert.equal(hero.nextCheck({ ended: true }, 0, 0), 60000)
+})
+test('The combined batting card follows innings changes and suppresses missing batters', () => {
+  const a = { id: 11, name: 'A' },
+    b = { id: 22, name: 'B' }
+  const score = (innings) => ({ inning: innings, total_run: 10, total_wicket: 0, overs_played: 1 })
+  const data = {
+    tournament_id: 2332674,
+    match_id: 29044167,
+    status: 'live',
+    team_a: { ...a, innings: [score(1)] },
+    team_b: { ...b, innings: [score(2)] },
+  }
+  const get = (inning, batting) =>
+    hero.parse(
+      pageFor({ miniScorecard: { data: { ...data, current_inning: inning, batsmen: batting } } }),
+      '29044167',
+    )
+  const batters = { sb: { name: 'First', inning: 1 }, nsb: { name: 'Second', inning: 1 } }
+  const first = get(1, batters),
+    second = get(2, batters)
+  assert.deepEqual(first.teamOrder, second.teamOrder)
+  assert.notEqual(first.s.bat.id, second.s.bat.id)
+  assert.deepEqual(
+    Matchday.liveScenes(first)['Batting pair'].people.map((p) => p.name),
+    ['First', 'Second'],
+  )
+  assert.ok(!Matchday.liveScenes(second)['Batting pair'])
+  assert.ok(!Matchday.liveScenes(get(1, { sb: batters.sb }))['Batting pair'])
 })

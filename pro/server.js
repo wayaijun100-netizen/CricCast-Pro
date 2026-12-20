@@ -10,6 +10,7 @@ const liveCards = [
   'Non-striker',
   'Bowler',
   'Partnership',
+  'Batting pair',
   'Match intro',
   'Team comparison',
   'Playing XI',
@@ -29,20 +30,35 @@ const liveCards = [
   'Venue',
   'Bowling analysis',
 ]
-function selection(x) {
+function selection(x, style) {
   if (
     !x ||
     Object.keys(x).some(
-      (k) => !['id', 'card', 'feature', 'profile', 'hidden', 'effects', 'theme', 'hold', 'ip'].includes(k),
+      (k) =>
+        ![
+          'id',
+          'card',
+          'feature',
+          'profile',
+          'hidden',
+          'effects',
+          'theme',
+          'hold',
+          'ip',
+          'scoreX',
+          'scoreY',
+        ].includes(k),
     ) ||
     (x.id && !/^\d{5,12}$/.test(x.id)) ||
+    ![x.scoreX, x.scoreY].every((v) => v === undefined || Number.isInteger(v)) ||
     !liveCards.includes(x.card || '') ||
     (x.feature && !/^[a-z]+:[a-z0-9]+(?::\d+)?$/.test(x.feature)) ||
-    (x.profile && !/^\d+-(bowl|bat)-\d+$/.test(x.profile)) ||
+    (x.profile && !/^\d+-(bowl|bat|lineup)-\d+$/.test(x.profile)) ||
     !Object.hasOwn(Matchday.themes, x.theme)
   )
     throw Error('Invalid display selection')
   return {
+    ...Matchday.place(style, x.scoreX, x.scoreY),
     id: String(x.id || ''),
     card: x.card || '',
     feature: String(x.feature || ''),
@@ -74,8 +90,9 @@ exports.start = async function (dir, port = 5050) {
     mode = old.mode || mode
   } catch {}
   if (!Object.hasOwn(Matchday.themes, style.theme)) style.theme = 'Neon Strike'
-  let settings = selection({ theme: style.theme, hold: true })
-  if (fs.existsSync(file)) settings = selection(JSON.parse(fs.readFileSync(file, 'utf8')))
+  const geometry = { bottom: style.bottom, size: style.size, strip: style.strip, mode }
+  let settings = selection({ theme: style.theme, hold: true }, geometry)
+  if (fs.existsSync(file)) settings = selection(JSON.parse(fs.readFileSync(file, 'utf8')), geometry)
   // Never replay a temporary on-air graphic after a restart.
   Object.assign(settings, { feature: '', card: '', profile: '' })
   function program(next) {
@@ -85,12 +102,19 @@ exports.start = async function (dir, port = 5050) {
     if (next.feature && !feature) throw Error('This item is no longer available. Refresh and choose again.')
     const hero = {
       ...next,
+      sourcePath: next.id ? day.pathForMatch(next.id) : null,
       feature,
       clear: Date.now(),
       until: !next.hold && (feature || next.card) ? Date.now() + 10000 : 0,
     }
     return {
-      style: { ...style, ...(theme === style.theme ? {} : { accent, secondary }), theme },
+      style: {
+        ...style,
+        scoreX: next.scoreX,
+        scoreY: next.scoreY,
+        ...(theme === style.theme ? {} : { accent, secondary }),
+        theme,
+      },
       mode,
       teams,
       hero,
@@ -99,6 +123,30 @@ exports.start = async function (dir, port = 5050) {
   let state = program(settings)
   // One-way LAN cue. Only the authenticated desk can change the program.
   const viewers = new Set()
+  let wake,
+    frame = 0,
+    expires
+  // Send the data itself. A viewer no longer has to fetch it after a cue.
+  const feed = require('./padne-feed').createFeed((delay) => {
+    clearTimeout(wake)
+    broadcast()
+    wake = setTimeout(refreshScore, delay + 5)
+  })
+  function refreshScore() {
+    if (!viewers.size || !state.hero.id) return
+    feed(state)
+  }
+  function snapshot() {
+    return { ...feed(state), frame: ++frame }
+  }
+  function broadcast(targets = viewers) {
+    if (!targets.size) return
+    const event = 'event: frame\ndata: ' + JSON.stringify(snapshot()) + '\n\n'
+    for (const client of targets) {
+      if (client.writableLength > 1024 * 1024) client.destroy()
+      else client.write(event)
+    }
+  }
   const token = crypto.randomUUID()
   const send = (r, o) => r.end(JSON.stringify(o))
   const local = '127.0.0.1:' + port
@@ -132,7 +180,9 @@ exports.start = async function (dir, port = 5050) {
       }
       if (p === '/padne-cues' && q.method === 'GET') {
         r.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
-        r.write('retry: 1500\ndata: ready\n\n')
+        r.socket.setNoDelay(true)
+        r.write('retry: 800\n\n')
+        broadcast(new Set([r]))
         viewers.add(r)
         const timer = setInterval(() => r.write(': ping\n\n'), 15000)
         r.on('close', () => {
@@ -143,7 +193,7 @@ exports.start = async function (dir, port = 5050) {
       }
       if (p === '/padne-data') {
         r.setHeader('Content-Type', 'application/json')
-        return send(r, require('./padne-feed').feed(state))
+        return send(r, snapshot())
       }
       if (fn === 'padne-live') {
         fn = 'padne-live.html'
@@ -201,6 +251,7 @@ exports.start = async function (dir, port = 5050) {
         return send(r, {
           settings,
           rev,
+          previewStyle: geometry,
           branding: teams.map(({ sourceId, code, logo, color }) => ({ sourceId, code, logo, color })),
         })
       if (p === '/program' && q.method === 'POST') {
@@ -215,13 +266,30 @@ exports.start = async function (dir, port = 5050) {
           r.writeHead(409)
           return r.end('Please reload the studio')
         }
-        const next = selection(a.settings)
-        const output = program(next)
-        fs.writeFileSync(file + '.new', JSON.stringify(next), { flush: true })
-        fs.renameSync(file + '.new', file)
+        const next = selection(a.settings, geometry)
+        const moved =
+          (next.scoreX !== settings.scoreX || next.scoreY !== settings.scoreY) &&
+          Object.keys(next).every((k) => k === 'scoreX' || k === 'scoreY' || settings[k] === next[k])
+        const output = moved
+          ? { ...state, style: { ...state.style, scoreX: next.scoreX, scoreY: next.scoreY } }
+          : program(next)
+        // Transient cues are cleared on startup and never need a synchronous disk write.
+        if (
+          ['id', 'hidden', 'ip', 'effects', 'theme', 'hold', 'scoreX', 'scoreY'].some(
+            (k) => next[k] !== settings[k],
+          )
+        ) {
+          fs.writeFileSync(file + '.new', JSON.stringify({ ...next, card: '', feature: '', profile: '' }), {
+            flush: true,
+          })
+          fs.renameSync(file + '.new', file)
+        }
         settings = next
         state = output
-        for (const viewer of viewers) viewer.write('data: cue\n\n')
+        broadcast()
+        clearTimeout(expires)
+        if (state.hero.until)
+          expires = setTimeout(() => broadcast(), Math.max(0, state.hero.until - Date.now() + 1))
         return send(r, ++rev)
       }
       r.writeHead(404)

@@ -429,8 +429,24 @@ function arena(x) {
     return `<div class="board"><div class="texture"></div>${label}<strong>${esc(x.title)}</strong><section class="xi">${x.people.map((p) => `<div>${portrait(p)}${esc(p.name)}</div>`).join('')}</section></div>`
   }
 
+  if (x.kind === 'pair') {
+    return `<div class="board pair"><div class="texture"></div>${label}<strong>Current batters</strong><section>${x.people
+      .map(
+        (p, i) =>
+          `<article>${portrait(p)}<div><label>${i ? 'Non-striker' : 'Striker'}</label><strong>${esc(p.name)}</strong><div class="figures">${[
+            ['Runs', p.r],
+            ['Balls', p.b],
+            ['4s', p.f],
+            ['6s', p.s],
+            ['SR', rate(p.r, p.b, 100)],
+          ]
+            .map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`)
+            .join('')}</div></div></article>`,
+      )
+      .join('')}</section></div>`
+  }
   if (x.kind === 'profile') {
-    return `<div class="pcard"><div class="texture"></div>${portrait(x.person)}<section><label>${esc(x.team.code)} &nbsp; / &nbsp; ${esc(x.subtitle || 'Tournament')}</label><strong>${esc(x.person.name)}</strong><div class="figures">${x.rows.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div></section>${crest(x.team)}</div>`
+    return `<div class="pcard"><div class="texture"></div>${portrait(x.person)}<section><label>${esc(x.club || x.team.code)} &nbsp; / &nbsp; ${esc(x.subtitle || 'Tournament')}</label><strong>${esc(x.person.name)}</strong><div class="figures">${x.rows.map(([k, v]) => `<div>${esc(k)}<b>${esc(v)}</b></div>`).join('')}</div></section>${crest(x.team)}</div>`
   }
   if (x.kind === 'tree') {
     const stages = x.stages
@@ -523,7 +539,24 @@ function paint(root, o, route = 'live', now = Date.now()) {
     }
     // A held lower third can receive a new delivery without re-running its entry.
     if (sel === '.graphic') {
-      const held = o.special?.kind === 'insight' && o.s && html ? [o.id, o.inning, c].join(':') : ''
+      const faces =
+        o.special?.kind === 'pair'
+          ? o.special.people
+          : ['Striker', 'Non-striker', 'Bowler', 'Player card'].includes(c) && o.external
+            ? [
+                c === 'Striker'
+                  ? o.s.p
+                  : c === 'Non-striker'
+                    ? o.s.u
+                    : c === 'Bowler'
+                      ? o.s.q
+                      : o.profile?.player,
+              ]
+            : []
+      const held =
+        (o.special?.kind === 'insight' || (faces.length && faces.every(Boolean))) && o.s && html
+          ? [o.id, o.inning, c, o.profile?.key, ...faces.map((p) => p?.id + '-' + p?.photo)].join(':')
+          : ''
       if (held && el._held === held && el.firstElementChild) {
         const next = document.createElement('template')
         next.innerHTML = html
@@ -562,6 +595,11 @@ function paint(root, o, route = 'live', now = Date.now()) {
   if (showBar) {
     let el = root.querySelector('.score'),
       html = scorebar(o)
+    const placement = v.scoreX || v.scoreY ? `translate(${+v.scoreX || 0}px,${+v.scoreY || 0}px)` : ''
+    if (el._placement !== placement) {
+      el.style.transform = placement
+      el._placement = placement
+    }
     if (el._scale !== v.size) {
       el.style.setProperty('--bar-scale', v.size / 100)
       el._scale = v.size

@@ -21,12 +21,46 @@ function publish(message, details = '', available = {}) {
       location.origin,
     )
 }
+let lastFrame = 0,
+  lastPush = 0
+function deliver(data) {
+  if (data.frame && data.frame <= lastFrame) return
+  lastFrame = data.frame || 0
+  receive(data)
+}
 function receive(data) {
   delta = data.clock - Date.now()
   const g = data.game
   sourceId = data.id
   match = g
-    ? { totals: g.totals, summary: g.summary, ended: g.ended, age: data.age, error: data.error }
+    ? {
+        status: g.status,
+        teams: g.teamOrder.map((id) => {
+          const t = g.s.bat.id === id ? g.s.bat : g.s.bowl
+          return {
+            id,
+            name: t.name,
+            batting: t === g.s.bat,
+            players: t.players.map(({ id, name }) => ({ id, name })),
+          }
+        }),
+        active: [g.s.p, g.s.u, g.s.q].map((p) => p && { id: p.id, name: p.name, r: p.r, b: p.b, w: p.w }),
+        performances: g.profiles.map(({ teamId, key, player, bowl }) => ({
+          teamId,
+          key,
+          id: player.id,
+          name: player.name,
+          bowl,
+          r: player.r,
+          b: player.b,
+          w: player.w,
+        })),
+        totals: g.totals,
+        summary: g.summary,
+        ended: g.ended,
+        age: data.age,
+        error: data.error,
+      }
     : null
   resume = null
   if (data.scene) {
@@ -115,8 +149,9 @@ async function poll() {
   try {
     const response = await fetch('/padne-data', { cache: 'no-store', signal: controller.signal })
     if (!response.ok) throw Error()
-    receive(await response.json())
+    deliver(await response.json())
   } catch {
+    if (Date.now() - lastPush < 4000) return
     match = null
     publish('Local server disconnected · retrying')
   } finally {
@@ -153,7 +188,7 @@ setInterval(() => {
           return
         }
       }
-      if (game.special && !game.s) {
+      if (game.special && (!game.s || game.special.kind === 'finalbar')) {
         game = null
         draw()
         return
@@ -166,10 +201,24 @@ setInterval(() => {
     draw()
   }
 }, 120)
-poll()
-// Ball data keeps refreshing independently of the immediate graphics channel.
+// Keep polling as a fallback for older browser sources or a broken event stream.
+let cues
 if (window.EventSource) {
-  const cues = new EventSource('/padne-cues')
-  cues.onmessage = poll
+  cues = new EventSource('/padne-cues')
+  cues.addEventListener('frame', (e) => {
+    const data = JSON.parse(e.data)
+    deliver(data)
+    lastPush = Date.now()
+  })
+  cues.onopen = () => {
+    lastFrame = 0
+  }
+  cues.onerror = () => {
+    lastPush = 0
+    poll()
+  }
 }
-setInterval(poll, 600)
+poll()
+setInterval(() => {
+  if (Date.now() - lastPush > 3500) poll()
+}, 500)

@@ -1076,3 +1076,46 @@
 .canvas[data-motion='Lite'] .comparison .metric i:before {
   animation: none;
 }
+.canvas .board.pair {
+  width: 1510px;
+}
+.canvas .pair article {
+  display: grid;
+  grid-template-columns: 195px 1fr;
+  gap: 35px;
+  align-items: center;
+  margin-top: 13px;
+  text-align: left;
+  background: linear-gradient(102deg, #060714a3, #1b1233e0);
+  border-left: 8px solid var(--sc);
+  padding: 23px 40px;
+}
+.canvas .pair article + article {
+  border-color: var(--ac);
+}
+.canvas .pair article .face {
+  width: 185px;
+  height: 185px;
+  font-size: 55px;
+  border-radius: 50%;
+  border: 3px solid #ffffff60;
+}
+.canvas .pair article strong {
+  margin: 4px 0 16px;
+  font: 60px/1.05 Sport;
+}
+.canvas .pair article label {
+  font-size: 20px;
+  letter-spacing: 3px;
+}
+.canvas .pair .figures {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  color: #d9d6eb;
+  font-size: 22px;
+}
+.canvas .pair .figures b {
+  font: 48px Sport;
+  color: var(--sc);
+}

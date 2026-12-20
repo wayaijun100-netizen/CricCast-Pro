@@ -255,6 +255,14 @@ const Matchday = (() => {
     const chasing = s.target && !g.ended && s.need && s.left
     const scenes = {
       'Player card': !!g.profiles.length,
+      'Batting pair': s.p &&
+        s.u &&
+        !g.ended && {
+          kind: 'pair',
+          title: 'Current batters',
+          subtitle: line,
+          people: [s.p, s.u],
+        },
       Striker: !!s.p,
       'Non-striker': !!s.u,
       Bowler: !!s.q,
@@ -399,6 +407,24 @@ const Matchday = (() => {
       if (x.rows.length) return { ...x, rows: x.rows.slice(0, 8) }
       return
     }
+    if (kind === 'member') {
+      const t = day.teams.find((t) => t.id === +id)
+      const person = t?.players.find((p) => p.id === +arg)
+      if (!person) return
+      const totals = records(day.past.filter((g) => g.teams.some((side) => side.id === t.id))).players.get(
+        person.id,
+      )
+      const stats = totals?.team.id === t.id ? figures(totals) : []
+      return {
+        kind: 'profile',
+        title: clean(person.name),
+        subtitle: stats.length ? 'Cup totals' : 'Squad member',
+        team: team(t, logos),
+        person: { id: person.id, name: clean(person.name) },
+        rows: stats,
+        club: t.name,
+      }
+    }
     if (kind === 'squad') {
       const t = day.teams.find((t) => t.id === +id)
       if (!t?.players.length) return
@@ -454,6 +480,28 @@ const Matchday = (() => {
         award: recap ? g.award?.name : '',
       }
     }
+    if (kind === 'finalbar' && g.status === 'past' && g.innings?.length === 2) {
+      const sides = g.innings.map((i) => teams.find((t) => t.id === i.teamId))
+      if (!sides.every(Boolean)) return
+      const [first, second] = g.innings
+      const line = (i, t) => ({ name: t.code, r: i.score, b: i.ov + ' ov' })
+      return {
+        kind: 'finalbar',
+        title: 'Final scorebar',
+        s: {
+          bat: sides[1],
+          bowl: sides[0],
+          score: second.score,
+          ov: second.ov,
+          noStrike: true,
+          p: line(first, sides[0]),
+          u: line(second, sides[1]),
+          q: { name: 'Match complete', missing: true },
+          over: [],
+          feedLine: 'FINAL  •  ' + g.result,
+        },
+      }
+    }
     if (kind === 'compare') return comparison(g, logos)
     if (kind === 'toss') return toss(g)
     if (kind === 'extras' || kind === 'fall') {
@@ -489,6 +537,39 @@ const Matchday = (() => {
       }
     }
   }
-  return { liveScenes, team, labels, leaders, records, scoreTable, scene, figures, themes, title, ov }
+  // Native scorebar coordinates. Reserve a margin for the existing drop shadows.
+  function bounds(style) {
+    const scale = style.size / 100
+    const width = style.mode === 'Compact' ? 653 : 1568
+    const margin = 40 * scale
+    const x = Math.max(0, Math.floor((1920 - width * scale) / 2 - margin))
+    const base = 1080 * (1 - style.bottom / 100)
+    return {
+      left: -x,
+      right: x,
+      top: Math.min(0, Math.ceil(margin + 150 * scale - base)),
+      bottom: Math.max(0, Math.floor(1080 - margin - base)),
+    }
+  }
+  function place(style, x = 0, y = 0) {
+    const b = bounds(style)
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v) || 0))
+    return { scoreX: clamp(x, b.left, b.right), scoreY: clamp(y, b.top, b.bottom) }
+  }
+  return {
+    bounds,
+    place,
+    liveScenes,
+    team,
+    labels,
+    leaders,
+    records,
+    scoreTable,
+    scene,
+    figures,
+    themes,
+    title,
+    ov,
+  }
 })()
 if (typeof module !== 'undefined') module.exports = Matchday

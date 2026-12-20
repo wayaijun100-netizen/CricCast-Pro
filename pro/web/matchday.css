@@ -626,3 +626,224 @@ dialog:has(.keyMap) .row {
 #desk #replay + .push {
   display: none;
 }
+/* Current match and manual player selection */
+.currentBox {
+  padding: 16px 18px;
+  background: linear-gradient(110deg, #19162d, #13131e);
+}
+.currentBox p {
+  margin: 7px 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.currentBox .row > strong {
+  font: 25px Sport;
+  letter-spacing: 0.6px;
+}
+.statusBadge,
+.onField small,
+.rosterHead small {
+  font-size: 10px;
+  letter-spacing: 0.8px;
+  font-weight: 750;
+  text-transform: uppercase;
+  color: var(--mint);
+}
+.statusBadge {
+  border: 1px solid #44ecbd4a;
+  background: #183334;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+.joinLive,
+.rosterHead,
+.personCue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.joinLive {
+  background: #14292c;
+  border: 1px solid #20594d;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+.onField {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#desk .onField button {
+  background:
+    linear-gradient(120deg, #180e30a8, #0d0e19ce),
+    url(metal.png) 50% 44% / cover;
+  border: 1px solid #604d89;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  align-items: stretch;
+  justify-content: start;
+  border-radius: 9px;
+  padding: 12px;
+}
+#desk .onField button:not(:disabled):hover {
+  border-color: var(--mint);
+}
+.onField b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+}
+.onField strong {
+  font: 25px Sport;
+  line-height: 1;
+  color: white;
+}
+.playerFilter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.playerFilter :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  padding: 10px 12px;
+}
+.rosterHead {
+  min-height: 55px;
+  background: linear-gradient(110deg, #30214c, #19172b);
+  padding: 8px 14px;
+}
+.rosterHead .crest {
+  width: 34px;
+  height: 34px;
+}
+.rosterHead b {
+  font-size: 14px;
+}
+.rosterHead small {
+  white-space: nowrap;
+}
+.personCue {
+  border-top: 1px solid var(--line);
+  padding: 7px 14px;
+  min-height: 45px;
+  gap: 7px;
+}
+.personCue b {
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#playerList p {
+  padding: 0 15px;
+}
+#desk #playerList button,
+#desk .sectionHead [data-a^='roster:'] {
+  font-size: 12px;
+  padding: 6px 10px;
+  gap: 6px;
+  white-space: nowrap;
+}
+#desk #playerList button.onAir {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: #173438;
+}
+#desk #playerList .mini {
+  font-size: 11px;
+  color: #e5e0ff;
+}
+@container (max-width:570px) {
+  #liveControls .bankLabel {
+    display: none;
+  }
+  #desk #liveControls .bar:not(:has(#replay)) .push {
+    display: none;
+  }
+  #desk #liveControls .bar .bankTabs {
+    margin-right: auto;
+  }
+  #desk #liveControls:has(#replay) .bar {
+    flex-wrap: wrap;
+  }
+  #desk #liveControls:has(#replay) .bankTabs button {
+    padding: 5px;
+  }
+  #desk #replay {
+    min-width: 90px;
+  }
+}
+@media (max-width: 1230px) {
+  #desk .sectionHead [data-a^='roster:'] {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .personCue,
+  .rosterHead {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .currentBox {
+    padding: 12px;
+  }
+  .currentBox .row > strong {
+    font-size: 20px;
+  }
+  #desk .onField button {
+    padding: 9px;
+  }
+  #desk #playerList button {
+    padding: 6px 7px;
+  }
+  .rosterHead small {
+    font-size: 9px;
+  }
+}
+dialog:has(.moveStage) {
+  width: min(1000px, 94vw, calc((100vh - 235px) * 16 / 9));
+  min-width: 620px;
+}
+.moveStage {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline: 1px solid var(--line);
+}
+.moveStage:active {
+  cursor: grabbing;
+}
+.moveStage:focus-visible {
+  outline: 2px solid var(--purple);
+}
+.moveStage .score,
+.moveStage .bugbar {
+  animation: none !important;
+}
+.moveTools,
+.moveTools label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.moveTools label {
+  font-size: 12px;
+  color: #c7c5df;
+  font-weight: 600;
+}
+.moveTools input {
+  width: 82px;
+  padding: 8px;
+}
+.moveTools + p {
+  font-size: 13px;
+  margin: 0;
+}
+#desk .monitor button[data-a='position'] {
+  padding: 5px 6px;
+  font-size: 12px;
+}
