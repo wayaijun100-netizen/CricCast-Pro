@@ -1,0 +1,29 @@
+name: Attach verified Padne Broadcast installer
+on:
+  push:
+    branches: [packaging/v2.2.0-padne]
+    paths: [.github/workflows/attach-release.yml]
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'wayaijun100-netizen/CricCast-Pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify Windows x64 installer
+        run: |
+          mkdir verified
+          cat release-parts/setup-* > verified/CricCast-Pro-2.2.0-Padne-Broadcast-x64.exe
+          cp release-parts/SHA256SUMS-CricCast-2.2.0.txt verified/
+          cd verified
+          sha256sum -c SHA256SUMS-CricCast-2.2.0.txt
+      - name: Attach to Padne Broadcast draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/wayaijun100-netizen/CricCast-Pro/releases/489561477 --jq '.draft and .tag_name=="v2.2.0-padne" and .target_commitish=="2368a4a9a3b9b763028ab786d011b288f6809ee6"')" = true
+          gh release upload v2.2.0-padne verified/*
